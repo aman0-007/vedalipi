@@ -1,7 +1,9 @@
 {
   "name": "Vedalipi — Sanskrit & Vedic Text Editor",
   "short_name": "Vedalipi",
-  "description": "Client-side Sanskrit and Vedic text editor with a custom virtual keyboard.",
+  "description": "Write Sanskrit and Vedic text in Devanagari with every svara in its place. Free, private and works offline, with a Vedic keyboard and phonetic typing.",
+  "lang": "en",
+  "categories": ["productivity", "education", "books"],
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

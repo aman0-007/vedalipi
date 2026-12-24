@@ -1,5 +1,24 @@
 {
   "name": "vedalipi",
+  "version": "1.0.0",
+  "description": "Write Sanskrit and Vedic text in Devanagari with every svara in its place. Free, private and works offline, with a Vedic keyboard and phonetic typing.",
+  "keywords": [
+    "sanskrit",
+    "vedic",
+    "devanagari",
+    "svara",
+    "transliteration",
+    "text-editor",
+    "pwa"
+  ],
+  "homepage": "https://aman0-007.github.io/vedalipi/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aman0-007/vedalipi.git"
+  },
+  "bugs": "https://github.com/aman0-007/vedalipi/issues",
+  "author": "aman0-007",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "type": "module",
   "scripts": {

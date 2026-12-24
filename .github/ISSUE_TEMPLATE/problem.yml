@@ -1,0 +1,20 @@
+name: Report a problem
+description: Something does not work, or a character, name or text is wrong
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong?
+      description: Paste the text or character it happens with, if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: For a wrong mark or accent, please name the source or edition.
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: Android phone, Chrome

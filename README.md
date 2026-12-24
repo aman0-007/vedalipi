@@ -1,72 +1,138 @@
-# वेदलिपि (Vedalipi) — Sanskrit & Vedic Text Editor
+<div align="center">
 
-A web-based text editor for Sanskrit and Vedic literature, crafted with a **modern scholarly + traditional manuscript** visual aesthetic. Built with vanilla HTML, CSS, and JavaScript.
+<img src=".github/assets/logo.svg" alt="Vedalipi logo" width="130" />
 
----
+# वेदलिपि · Vedalipi
 
-## ✨ Features
+**Write Sanskrit and Vedic text, with every svara in its place**
 
-- **Vedic Svara & Combining Marks**: Full Unicode support for Vedic accents (`उदात्त / स्वरित`, `अनुदात्त`, `दीर्घ स्वरित`, `द्वि-स्वरित`, `जिह्वामूलीय`, `उपध्मानीय`, and more) without automatic or lossy normalization.
-- **Phonetic Transliteration (`Ctrl+M`)**: Type phonetically in Roman letters (e.g., `namaste`, `agnim`, `shri`) with an interactive Devanagari suggestion menu.
-- **Virtual Vedic Keyboard**: All letters on one page with the svara row always on top. Vowel keys give the mātrā after a consonant; hold a key for conjuncts and rarer marks. Resize it by its edge, and on large screens dock it at the bottom or side, or let it float.
-- **Find & Replace**: Can ignore svaras, so `अग्नि` also finds `अ॒ग्नि`.
-- **Documents**: Everything you write is kept in this browser automatically and listed under **Documents**.
-- **Print / PDF**, **Focus Mode** and **Settings** (text size, line spacing, page width, theme, keyboard) in the ⋮ menu.
-- **Synchronized Line Gutter**: Custom line numbering with baseline offset alignment matching Devanagari manuscript proportions.
-- **Real-Time Unicode Inspector**: Live status bar displaying the code points of the character before the cursor (`U+09xx`, `U+1CDx`; hidden on small screens), word count, line count, and byte size.
-- **File Management**: Open local `.txt` files, drag-and-drop text files into the editor, rename documents, and export exact UTF-8 files. Line endings and a byte order mark are kept; files that are not Unicode text are refused rather than damaged.
-- **Sample Texts**: Open accented Vedic passages from **Documents**.
-- **Works Offline**: Installable, with all fonts bundled (SIL Open Font License, see `fonts/`).
-- **Manuscript Themes**: Warm Ivory light mode and Charcoal/Near-Black dark mode with muted saffron accents.
+A free editor for Devanagari with Vedic accents. It runs in the browser, on phone and desktop, with no login.
 
----
+[![Tests](https://github.com/aman0-007/vedalipi/actions/workflows/tests.yml/badge.svg)](https://github.com/aman0-007/vedalipi/actions/workflows/tests.yml)
+[![JavaScript](https://img.shields.io/badge/JavaScript-no_framework-b86b27?logo=javascript&logoColor=white)](js)
+[![Works offline](https://img.shields.io/badge/PWA-works_offline-3f6244?logo=pwa&logoColor=white)](manifest.webmanifest)
+[![Unicode: Vedic Extensions](https://img.shields.io/badge/Unicode-Vedic_Extensions-756b5e)](js/data/vedic-svara.js)
+[![License: all rights reserved](https://img.shields.io/badge/license-all_rights_reserved-5b667a)](LICENSE)
 
-## ⌨️ Keyboard Shortcuts
+[**Open the editor**](https://aman0-007.github.io/vedalipi/)
 
-| Shortcut | Action |
-| :--- | :--- |
-| `Ctrl + M` / `⌘ + M` | Toggle Phonetic Sanskrit Transliteration |
-| `Ctrl + S` / `⌘ + S` | Save file as UTF-8 `.txt` |
-| `Ctrl + O` / `⌘ + O` | Open local text file |
-| `Alt + N` / `⌥ + N` | Create new document |
-| `Ctrl + F` / `⌘ + F` | Find & replace |
-| `Alt + 1` … `Alt + 0` | Type the marks of the svara row |
-| `F9` | Focus mode |
-| `Ctrl + Z` / `⌘ + Z` | Undo |
-| `Ctrl + Y` / `⌘ + Y` | Redo |
-| `1`–`9` *(in phonetic popup)* | Select transliteration candidate |
-| `Space` / `Enter` *(in popup)* | Select active candidate |
-| `Escape` | Dismiss suggestion popup |
+</div>
 
----
+![Vedalipi on a laptop and a phone](share.jpg)
 
-## 🚀 Getting Started
+- **Accents first:** the svara row is always one tap away, and rarer marks carry their official Unicode names.
+- **Your text is not altered:** no hidden normalisation. Line endings and byte order marks survive opening and saving.
+- **Two ways to type:** a Devanagari keyboard on screen, or phonetic typing on a Latin one.
+- **Private:** what you write stays in your browser. Nothing is uploaded.
 
-1. Open the editor in your browser.
-2. Type directly in Devanagari using your system keyboard, or toggle **Phonetic** (`Ctrl+M`) to type using phonetic Roman input.
-3. Use the **Virtual Keyboard** at the bottom to insert specialized Vedic accents and rare combining marks.
-4. On a phone or tablet, hide the virtual keyboard to use your system keyboard (including phonetic typing).
-5. Save your work anytime with **Save** (`Ctrl+S`). Until then your text is kept in this browser only.
+## See it in use
 
-### Phonetic spelling
+| Tap it | Or type it as it sounds |
+|---|---|
+| ![Typing an accented word on the virtual keyboard, then holding a key to choose a conjunct](.github/assets/keyboard.gif) | ![Typing Latin letters and choosing the Devanagari word](.github/assets/phonetic.gif) |
+| Vowel keys give the mātrā after a consonant. Hold a key with a dot for conjuncts and rarer marks. | Type `namaste` and press Space. Where a spelling is ambiguous, both readings are offered. |
 
-Lowercase typing works for most words. Capitals select sounds plain English letters cannot:
+**Search that looks past svaras.** अग्नि also finds अ॒ग्नि.
+
+![Finding an accented word by its plain spelling, with the keyboard docked at the side](.github/assets/find.png)
+
+## What is in it
+
+| Part | What it does |
+|---|---|
+| Keyboard | All letters on one page. Drag its edge to resize it; on large screens dock it at the bottom or side, or let it float |
+| Phonetic typing | Suggests Devanagari as you type Latin letters, from a word list and spelling rules |
+| Documents | Keeps everything you write in this browser and lists it, with sample Vedic passages |
+| Files | Opens and saves UTF-8 `.txt`. A file that is not Unicode is refused rather than damaged |
+| Find and replace | Matches with or without svaras, and undoes in one step |
+| Unicode inspector | Shows the code points of the character before the cursor (on larger screens) |
+| Print / PDF | Prints the whole text, accents included |
+| Focus mode and settings | Text size, line spacing, page width, light or dark theme, keyboard position |
+
+Documents live only in your browser, and clearing its data deletes them. Use **Save** for anything important.
+
+## Phonetic spelling
+
+Lowercase works for most words. Capitals choose the sounds plain letters cannot:
 
 | Type | Get | Type | Get |
-| :--- | :--- | :--- | :--- |
-| `T` `Th` `D` `Dh` `N` | ट ठ ड ढ ण | `A` `I` `U` (or `aa` `ii` `uu`) | आ ई ऊ |
-| `Sh` | ष | `Ri` | ऋ / ृ |
-| `M` | ं | `H` | ः |
+|---|---|---|---|
+| `T` `Th` `D` `Dh` `N` | ट ठ ड ढ ण | `A` `I` `U`, or `aa` `ii` `uu` | आ ई ऊ |
+| `Sh` | ष | `Ri` | ऋ |
+| `M` | ं (anusvāra) | `H` | ः (visarga) |
 | `L` | ळ | | |
 
-Where `ri` is ambiguous (`kriya` / `kripa`), both spellings are suggested.
+## Shortcuts
 
----
+On a Mac, use ⌘ for Ctrl and ⌥ for Alt.
 
-## 🧪 Tests
+| Keys | What they do |
+|---|---|
+| `Alt+1` to `Alt+0` | Type the marks of the svara row |
+| `Ctrl+M` | Phonetic typing on or off |
+| `Space`, `Enter`, `Tab` or `1`–`5` | Accept a phonetic suggestion. `Esc` keeps the Latin word |
+| `Ctrl+S`, `Ctrl+O`, `Alt+N` | Save, open, new document |
+| `Ctrl+F` | Find and replace |
+| `Ctrl+Z`, `Ctrl+Y` | Undo, redo |
+| `F9` | Focus mode |
 
-```sh
+## Install it
+
+Open the [editor](https://aman0-007.github.io/vedalipi/) and choose **Install app** in the browser menu, or
+**Share > Add to Home Screen** on an iPhone. After the first visit it also works offline.
+
+## Run it
+
+There is nothing to build. Serve the folder with any static server:
+
+```bash
+python3 -m http.server 8000    # http://localhost:8000
+```
+
+The tests need Node.js 22:
+
+```bash
 npm install
-npx playwright install chromium   # first time only
+npx playwright install chromium    # first time only
 npm test
 ```
+
+| Command | What it does |
+|---|---|
+| `npm test` | Runs everything, including the browser tests at phone and desktop size |
+| `npm run test:unit` | Checks only the typing rules, search, storage and Unicode data. No browser needed |
+
+## Where things are
+
+```
+index.html               The page, its menu and its dialogs
+css/                     Styles. base.css holds every colour, for the light and dark themes
+js/app.js                Starts the app and connects its parts
+js/data/                 Letters, signs and Vedic marks with their Unicode names, and the sample texts
+js/editor/               The text area, line numbers, undo, and search
+js/files/                Opening, saving, and the documents kept in the browser
+js/keyboard/             The virtual keyboard. layout.js decides what is on it
+js/transliteration/      Phonetic typing: the rules, the word list and the suggestions
+js/ui/                   Toolbar, menu, find bar, settings, documents, printing
+service-worker.js        Makes the app work offline
+fonts/                   Noto Serif Devanagari, Inter and JetBrains Mono, with their licences
+tests/                   Unit tests, and browser tests in tests/browser/
+```
+
+## Common changes
+
+- **Add a word to phonetic typing:** add it to `SANSKRIT_DICT` in `js/transliteration/phonetic-engine.js`.
+- **Move a key or change what holding it offers:** edit `MAIN_ROWS`, `SVARA_BAR` or `VARIANTS` in `js/keyboard/layout.js`.
+- **Add a Vedic mark or a sample text:** add it to `js/data/vedic-svara.js`.
+- **Add a script, style, font or icon:** also list it in `service-worker.js`, or it will be missing offline. A test checks this.
+- **Change colours:** `css/base.css`.
+
+## Problems and corrections
+
+Please [open an issue](https://github.com/aman0-007/vedalipi/issues/new/choose). Corrections to accents, mark names and
+sample texts are especially welcome; please name the edition you compared with.
+
+## Licence
+
+© 2026 aman0-007. All rights reserved. Use the app freely, and what you write with it is yours. You can read the code
+here, but not reuse it without permission. See [LICENSE](LICENSE). The fonts are under the SIL Open Font License.
