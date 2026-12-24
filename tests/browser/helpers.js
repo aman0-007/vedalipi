@@ -44,6 +44,9 @@ export function setup() {
   });
   ctx.open = async ({ initScript, ...options } = {}) => {
     const context = await ctx.browser.newContext({ serviceWorkers: 'block', ...options });
+    await context.addInitScript(() => {
+      try { localStorage.setItem('vedalipi_guide_seen', 'true'); } catch { /* blocked on purpose */ }
+    });
     if (initScript) await context.addInitScript(initScript);
     const page = await context.newPage();
     page.errors = [];

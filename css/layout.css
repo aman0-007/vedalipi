@@ -239,26 +239,6 @@
   color: var(--text-primary);
 }
 
-/* Button that opens a native select */
-.btn-select {
-  position: relative;
-}
-
-.btn-select select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  font-size: 16px;
-}
-
-.btn-select:focus-within {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
-}
-
 /* Primary Action Button (Deep Saffron Accent) */
 .btn-primary {
   background-color: var(--accent-primary);
@@ -302,6 +282,8 @@
 .editor-wrapper {
   flex: 1;
   display: flex;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
   position: relative;
   overflow: hidden;

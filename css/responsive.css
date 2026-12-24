@@ -25,15 +25,66 @@
   }
 }
 
+/* One row on small screens: the rest of the toolbar is in the menu */
+@media (min-width: 861px) {
+  .narrow-only {
+    display: none !important;
+  }
+}
+
 @media (max-width: 860px) {
-  /* The toolbar moves to its own row when it does not fit next to the file name */
+  .wide-only {
+    display: none !important;
+  }
+
   .app-header {
-    height: auto;
-    min-height: var(--header-height);
-    flex-wrap: wrap;
-    padding: 6px 10px;
-    gap: 6px 8px;
-    overflow-x: visible;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .header-left {
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .header-file-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .header-file-meta .filename-input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    max-width: 260px;
+  }
+
+  .btn-icon,
+  .header-right .btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+  }
+
+  .header-right .btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  #kbDockBtn {
+    display: none;
+  }
+
+  .key-shortcut {
+    display: none;
+  }
+}
+
+/* No physical keyboard, no shortcut hints */
+@media (hover: none) {
+  .key-shortcut {
+    display: none;
   }
 }
 
@@ -44,17 +95,8 @@
     --keyboard-height: 340px;
   }
 
-  .virtual-keyboard-panel {
-    max-height: 60vh;
-  }
-
   .header-divider {
     display: none;
-  }
-
-  .header-file-meta .filename-input {
-    width: 100px;
-    font-size: 11px;
   }
 
   .line-gutter {
@@ -84,10 +126,6 @@
     gap: 4px;
   }
 
-  .quick-bar-label {
-    display: none;
-  }
-
   .keyboard-body {
     padding: 8px;
     gap: 8px;
@@ -108,7 +146,7 @@
   }
 
   .keyboard-action-row {
-    padding: 6px 8px;
+    padding: 4px 8px;
     gap: 6px;
   }
 
@@ -120,72 +158,86 @@
 }
 
 @media (max-width: 520px) {
-  :root {
-    --keyboard-height: 360px;
-  }
-
-  .virtual-keyboard-panel {
-    max-height: 62vh;
-  }
-
   .app-header {
-    padding: 6px;
+    padding: 0 6px;
+    gap: 4px;
   }
 
-  .header-right {
-    width: 100%;
-    justify-content: space-between;
-    gap: 0;
-  }
-
-  .toolbar-group {
-    gap: 1px;
-  }
-
-  .toolbar-separator {
+  .brand-titles,
+  .file-meta-icon {
     display: none;
   }
 
-  .btn {
-    padding: 0 5px;
-  }
-
-  .btn-icon {
-    width: 27px;
-    padding: 0;
-  }
-
-  .phonetic-toggle-btn {
-    gap: 3px;
-  }
-
-  .brand-title {
-    font-size: 13.5px;
-  }
-
-  .header-file-meta {
-    padding: 2px 4px;
-    gap: 3px;
-  }
-
-  .header-file-meta .filename-input {
-    width: 80px;
+  .header-right,
+  .toolbar-group {
+    gap: 0;
   }
 
   .save-status-badge {
-    padding: 1px 5px;
+    padding: 3px;
     font-size: 9.5px;
+  }
+
+  .save-status-badge .status-text {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+  }
+
+  .action-key-label {
+    display: none;
+  }
+
+  .keyboard-header {
+    padding: 7px 8px 2px;
+  }
+
+  .keyboard-header .btn-icon {
+    height: 28px;
+  }
+
+  .keyboard-body.is-main {
+    padding: 5px 4px;
+  }
+
+  .kb-main {
+    gap: 4px 3px;
+  }
+
+  .quick-vedic-bar {
+    padding: 4px;
+    gap: 3px;
+  }
+
+  .kb-key.quick-key {
+    min-width: 0;
+    flex-basis: 0;
   }
 }
 
-/* Smallest phones: 11 controls in 320px */
-@media (max-width: 350px) {
-  .btn {
-    padding: 0 3px;
+/* Phones held sideways: keyboard beside the text, no status bar */
+@media (max-height: 500px) and (min-width: 560px) {
+  :root {
+    --header-height: 42px;
+    --keyboard-width: 50vw;
   }
 
-  .btn-icon {
-    width: 25px;
-    padding: 0;
+  .app-statusbar {
+    display: none;
+  }
+
+  .keyboard-header {
+    padding: 2px 8px;
+  }
+
+  .keyboard-action-row {
+    padding: 4px 8px;
   }
 }

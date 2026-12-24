@@ -1,5 +1,5 @@
 /**
- * Global file shortcuts.
+ * Global shortcuts.
  */
 
 /**
@@ -12,13 +12,15 @@ export function isLetterKey(e, letter) {
   return e.code === `Key${letter.toUpperCase()}`;
 }
 
-/** @returns {'save' | 'open' | 'new' | null} */
+/** @returns {'save' | 'open' | 'new' | 'find' | 'focusMode' | null} */
 export function getShortcutAction(e) {
   const mod = e.ctrlKey || e.metaKey;
   if (e.shiftKey) return null;
+  if (e.key === 'F9' && !mod && !e.altKey) return 'focusMode';
   if (mod && !e.altKey) {
     if (isLetterKey(e, 's')) return 'save';
     if (isLetterKey(e, 'o')) return 'open';
+    if (isLetterKey(e, 'f')) return 'find';
     // Browsers reserve Ctrl+N in tabs; it only reaches us in the installed app
     if (isLetterKey(e, 'n')) return 'new';
   }
@@ -26,23 +28,13 @@ export function getShortcutAction(e) {
   return null;
 }
 
-export function bindFileShortcuts(fileManager, filenameInput) {
+/** @param {Record<string, () => void>} actions */
+export function bindShortcuts(actions) {
   window.addEventListener('keydown', (e) => {
     const action = getShortcutAction(e);
-    if (!action) return;
+    // An open dialog has the keyboard to itself
+    if (!action || document.querySelector('dialog[open]')) return;
     e.preventDefault();
-    if (e.repeat) return;
-
-    if (action === 'save') {
-      // Commit a file name that is still being typed
-      if (filenameInput && document.activeElement === filenameInput) {
-        fileManager.setFileName(filenameInput.value);
-      }
-      fileManager.saveFile();
-    } else if (action === 'open') {
-      fileManager.promptOpenFile();
-    } else {
-      fileManager.createNewFile();
-    }
+    if (!e.repeat) actions[action]();
   });
 }

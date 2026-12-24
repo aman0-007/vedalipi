@@ -1,0 +1,27 @@
+/* Print only the text, in black on white whatever the theme */
+@page {
+  margin: 20mm;
+}
+
+html,
+body {
+  height: auto !important;
+  overflow: visible !important;
+  background: #fff !important;
+}
+
+body > *:not(#printArea) {
+  display: none !important;
+}
+
+#printArea {
+  display: block;
+  color: #000;
+  font-family: var(--font-devanagari);
+  font-size: 15pt;
+  letter-spacing: 0.015em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  orphans: 2;
+  widows: 2;
+}

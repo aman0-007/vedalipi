@@ -74,7 +74,8 @@
   /* Layout Measurements */
   --header-height: 50px;
   --status-bar-height: 32px;
-  --keyboard-height: 270px;
+  --keyboard-height: 340px;
+  --keyboard-width: 440px;
 }
 
 /* Matching Dark Mode (Charcoal / Near-Black & Muted Warm Saffron) */

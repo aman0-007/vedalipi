@@ -5,28 +5,36 @@ import { setup, serve, setText, value, EDITOR } from './helpers.js';
 
 const app = setup();
 
-test('unsaved work survives an immediate reload, after a warning', async () => {
+const collectDialogs = (page) => {
+  const dialogs = [];
+  page.on('dialog', (d) => { dialogs.push(d.type()); d.accept(); });
+  return dialogs;
+};
+
+test('unsaved work survives an immediate reload', async () => {
   const page = await app.open();
   await setText(page, 'अ॒ग्निमी॑ळे');
   await page.click(EDITOR);
   await page.keyboard.press('Control+End');
   await page.keyboard.type('123');
-  const dialogs = [];
-  page.on('dialog', (d) => { dialogs.push(d.type()); d.accept(); });
+  const dialogs = collectDialogs(page);
   await page.reload();
-  assert.deepEqual(dialogs, ['beforeunload']);
+  assert.deepEqual(dialogs, []);
   assert.equal(await value(page), 'अ॒ग्निमी॑ळे123');
   assert.match(await page.textContent('#saveStatusBadge'), /Unsaved/);
 });
 
-test('no warning when nothing changed', async () => {
+test('warns before losing work that the browser could not store', async () => {
   const page = await app.open();
-  const dialogs = [];
-  page.on('dialog', (d) => { dialogs.push(d.type()); d.accept(); });
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await setText(page, 'क');
+  const dialogs = collectDialogs(page);
   await page.click(EDITOR);
+  await page.click('#newBtn');
+  assert.deepEqual(dialogs, ['confirm']);
+  await setText(page, 'ख');
   await page.reload();
-  assert.deepEqual(dialogs, []);
-  assert.match(await value(page), /^ॐ हिर/);
+  assert.deepEqual(dialogs, ['confirm', 'beforeunload']);
 });
 
 test('Ctrl+S saves under the name being typed, and the saved state persists', async () => {

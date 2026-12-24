@@ -1,38 +1,98 @@
 /**
  * Sanskrit and Vedic Virtual Keyboard Component
- * Data-driven, categorized, and inserts directly at current cursor position.
+ * Data-driven; types into the editor, or into a focused field marked `data-vk`.
  */
 
 import { VOWELS, CONSONANT_GROUPS, MATRAS, SANSKRIT_SIGNS, DEVANAGARI_DIGITS } from '../data/devanagari.js';
 import { VEDIC_SVARA_MARKS } from '../data/vedic-svara.js';
+import { insertAtCursor } from '../editor/selection.js';
+import { readJson, writeJson } from '../storage.js';
+import { MAIN_ROWS, SVARA_BAR, VOWEL_SIGNS, endsInConsonant, getVariants, resolveVowel, toDisplay } from './layout.js';
+
+const USAGE_KEY = 'vedalipi_mark_usage';
+const LONG_PRESS_MS = 380;
+const REPEAT_DELAY_MS = 420;
+const REPEAT_MS = 55;
+const DOCKS = ['bottom', 'side', 'float'];
+
+const PAGES = [
+  { id: 'main', label: 'अक्षराणि', hint: 'Letters' },
+  { id: 'vedic', label: 'वैदिक', hint: 'Vedic marks' },
+  { id: 'signs', label: '१२३', hint: 'Numerals, signs and conjuncts' },
+  { id: 'all', label: 'सर्वम्', hint: 'All keys' }
+];
+
+const KEY_INFO = new Map(
+  [
+    ...VOWELS, ...CONSONANT_GROUPS.flatMap((group) => group.items),
+    ...MATRAS, ...SANSKRIT_SIGNS, ...DEVANAGARI_DIGITS, ...VEDIC_SVARA_MARKS
+  ].map((item) => [item.char, item])
+);
+
+const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));
+
+function keyTitle(char) {
+  const info = KEY_INFO.get(char);
+  if (!info) return char;
+  return `${info.name} (${info.code})${info.description ? ` - ${info.description}` : ''}`;
+}
 
 export class VirtualKeyboard {
   /**
-   * @param {HTMLElement} containerElement 
-   * @param {import('../editor/editor.js').SanskritEditor} editor 
-   * @param {Object} options 
+   * @param {HTMLElement} containerElement
+   * @param {import('../editor/editor.js').SanskritEditor} editor
+   * @param {import('../settings.js').Settings} settings
    */
-  constructor(containerElement, editor, options = {}) {
+  constructor(containerElement, editor, settings) {
     this.container = containerElement;
     this.editor = editor;
-    this.currentCategory = 'vedic'; // default to Vedic Svaras as per user focus
+    this.settings = settings;
+    this.currentCategory = 'main';
     this.isVisible = true;
+    this.presses = new Map(); // pointerId -> key being pressed
+    this.showsVowelSigns = false;
 
     this._init();
   }
 
   _init() {
     this.render();
+    this._createOverlays();
+    this._bindKeys();
+    this._bindResizer();
+    this._bindFloating();
     this._syncInputMode();
+
+    this.applyLayout();
+    this.settings.onChange(() => this.applyLayout());
+    window.addEventListener('resize', () => this.applyLayout());
+    this.editor.onCursorChange(() => this._updateVowelKeys());
   }
 
   toggle() {
-    if (this.isVisible) {
-      this.hide();
-    } else {
-      this.show();
-    }
+    if (this.isVisible) this.hide();
+    else this.show();
     return this.isVisible;
+  }
+
+  show() {
+    this.isVisible = true;
+    this.container.classList.remove('hidden');
+    this._visibilityChanged();
+    // Opening it may have covered the line being edited
+    requestAnimationFrame(() => this.editor.revealPosition());
+  }
+
+  hide() {
+    this.isVisible = false;
+    this.container.classList.add('hidden');
+    this._closeVariants();
+    this._visibilityChanged();
+  }
+
+  _visibilityChanged() {
+    this._syncInputMode();
+    window.dispatchEvent(new CustomEvent('keyboard-visibility-changed', { detail: { isVisible: this.isVisible } }));
   }
 
   /**
@@ -40,296 +100,510 @@ export class VirtualKeyboard {
    * suppressed while this one is open and available again once it is hidden.
    */
   _syncInputMode() {
-    this.editor.textarea.setAttribute('inputmode', this.isVisible ? 'none' : 'text');
-  }
-
-  show() {
-    this.isVisible = true;
-    this.container.classList.remove('hidden');
-    this._syncInputMode();
-  }
-
-  hide() {
-    this.isVisible = false;
-    this.container.classList.add('hidden');
-    this._syncInputMode();
+    const mode = this.isVisible ? 'none' : 'text';
+    this.editor.textarea.setAttribute('inputmode', mode);
+    document.querySelectorAll('[data-vk]').forEach((field) => field.setAttribute('inputmode', mode));
   }
 
   setCategory(category) {
     this.currentCategory = category;
-    this._updateActiveTab();
+    this.container.querySelectorAll('.kb-tab-btn').forEach((tab) => {
+      const isActive = tab.dataset.cat === category;
+      tab.classList.toggle('active', isActive);
+      tab.setAttribute('aria-pressed', String(isActive));
+    });
     this._renderKeys();
   }
 
+  /* ------------------------------------------------------------------ Rendering */
+
   render() {
     this.container.innerHTML = `
-      <!-- Keyboard Header: Tabs & Window Controls -->
+      <div class="kb-resizer" role="separator" tabindex="0" aria-label="Resize keyboard" title="Drag to resize, double-click to reset"></div>
+
       <div class="keyboard-header">
         <div class="keyboard-tabs" id="kbTabs">
-          <button type="button" class="kb-tab-btn ${this.currentCategory === 'vedic' ? 'active' : ''}" data-cat="vedic">
-            वैदिक स्वराः (Vedic)
-          </button>
-          <button type="button" class="kb-tab-btn ${this.currentCategory === 'matras' ? 'active' : ''}" data-cat="matras">
-            मात्राः / चिह्नानि (Matras)
-          </button>
-          <button type="button" class="kb-tab-btn ${this.currentCategory === 'vowels' ? 'active' : ''}" data-cat="vowels">
-            स्वराः (Vowels)
-          </button>
-          <button type="button" class="kb-tab-btn ${this.currentCategory === 'consonants' ? 'active' : ''}" data-cat="consonants">
-            व्यञ्जनानि (Consonants)
-          </button>
-          <button type="button" class="kb-tab-btn ${this.currentCategory === 'digits' ? 'active' : ''}" data-cat="digits">
-            अङ्काः (Numerals)
-          </button>
-          <button type="button" class="kb-tab-btn ${this.currentCategory === 'all' ? 'active' : ''}" data-cat="all">
-            सर्वम् (All)
-          </button>
+          ${PAGES.map(({ id, label, hint }) => `
+            <button type="button" class="kb-tab-btn" data-cat="${id}" title="${hint}" aria-label="${hint}">${label}</button>`).join('')}
         </div>
         <div class="keyboard-controls">
-          <button type="button" class="btn btn-icon" id="kbCloseBtn" title="Hide Keyboard">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
+          <button type="button" class="btn btn-icon" id="kbDockBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2"></rect><path class="dock-bottom" d="M3 14h18"></path><path class="dock-side" d="M14 4v16"></path><path class="dock-float" d="M8 10h8v5H8z"></path>
+            </svg>
+          </button>
+          <button type="button" class="btn btn-icon" id="kbCloseBtn" title="Hide Keyboard" aria-label="Hide Keyboard">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"></path>
             </svg>
           </button>
         </div>
       </div>
 
-      <!-- Quick Vedic Access Bar: Always visible above all tabs -->
       <div class="quick-vedic-bar" id="quickVedicBar">
-        <span class="quick-bar-label">त्वरित-चिह्नानि:</span>
-        <!-- Populated below -->
+        ${SVARA_BAR.map((char, i) => this._keyHtml(char, 'quick-key', (i + 1) % 10)).join('')}
       </div>
 
-      <!-- Main Keys Scroll Area -->
-      <div class="keyboard-body" id="kbBody">
-        <!-- Rendered based on current category -->
-      </div>
+      <div class="keyboard-body" id="kbBody"></div>
 
-      <!-- Action Row: Halanta, Space, Backspace, Enter -->
       <div class="keyboard-action-row" id="kbActionRow">
-        <button type="button" class="kb-action-key" id="kbViramaKey" title="Virāma / Halanta (्) - suppress vowel">
-          <span class="action-key-symbol" style="font-family: var(--font-devanagari); font-size: 15px; color: var(--accent-primary);">◌्</span>
-          <span>हलन्त</span>
+        <button type="button" class="kb-action-key" id="kbViramaKey" data-char="\u094D" title="Virāma / Halanta (्) - suppress vowel">
+          <span class="action-key-symbol">◌्</span>
+          <span class="action-key-label">हलन्त</span>
         </button>
-        <button type="button" class="kb-action-key kb-action-space" id="kbSpaceKey" title="Insert Space">
-          <span style="font-size: 14px; opacity: 0.75;">␣</span>
+        <button type="button" class="kb-action-key kb-action-space" id="kbSpaceKey" data-char=" " title="Insert Space">
+          <span aria-hidden="true">␣</span>
           <span>Space</span>
         </button>
-        <button type="button" class="kb-action-key" id="kbBackspaceKey" title="Backspace">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
-            <line x1="18" y1="9" x2="12" y2="15"></line>
-            <line x1="12" y1="9" x2="18" y2="15"></line>
+        <button type="button" class="kb-action-key" id="kbBackspaceKey" data-act="backspace" title="Backspace (hold to keep deleting)" aria-label="Backspace">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM18 9l-6 6M12 9l6 6"></path>
           </svg>
-          <span>Backspace</span>
+          <span class="action-key-label">Backspace</span>
         </button>
-        <button type="button" class="kb-action-key" id="kbEnterKey" title="New Line">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="9 10 4 15 9 20"></polyline>
-            <path d="M20 4v7a4 4 0 0 1-4 4H4"></path>
+        <button type="button" class="kb-action-key" id="kbEnterKey" data-act="enter" title="New Line" aria-label="Enter">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 10-5 5 5 5M20 4v7a4 4 0 0 1-4 4H4"></path>
           </svg>
-          <span>Enter</span>
+          <span class="action-key-label">Enter</span>
         </button>
       </div>
     `;
 
-    // Bind category tabs
-    const tabsContainer = this.container.querySelector('#kbTabs');
-    tabsContainer?.addEventListener('click', (e) => {
-      const btn = e.target.closest('.kb-tab-btn');
-      if (btn && btn.dataset.cat) {
-        this.setCategory(btn.dataset.cat);
-      }
+    this.container.querySelector('#kbTabs').addEventListener('click', (e) => {
+      const tab = e.target.closest('.kb-tab-btn');
+      if (tab) this.setCategory(tab.dataset.cat);
+    });
+    this.container.querySelector('#kbCloseBtn').addEventListener('click', () => this.hide());
+    this.container.querySelector('#kbDockBtn').addEventListener('click', () => {
+      const next = DOCKS[(DOCKS.indexOf(this.settings.get('keyboardDock')) + 1) % DOCKS.length];
+      this.settings.set('keyboardDock', next);
     });
 
-    // Bind close button
-    const closeBtn = this.container.querySelector('#kbCloseBtn');
-    closeBtn?.addEventListener('click', () => {
-      this.hide();
-      // Notify parent toolbar if needed
-      window.dispatchEvent(new CustomEvent('keyboard-visibility-changed', { detail: { isVisible: false } }));
-    });
-
-    // Populate Quick Vedic Bar
-    this._renderQuickBar();
-
-    // Bind action keys
-    this._bindActionKeys();
-
-    // Render active category keys
-    this._renderKeys();
+    this.setCategory(this.currentCategory);
   }
 
-  _updateActiveTab() {
-    const tabs = this.container.querySelectorAll('.kb-tab-btn');
-    tabs.forEach((tab) => {
-      if (tab.dataset.cat === this.currentCategory) {
-        tab.classList.add('active');
-      } else {
-        tab.classList.remove('active');
-      }
-    });
+  _keyHtml(char, className = '', altDigit = null) {
+    const display = toDisplay(char);
+    const isMark = display !== char;
+    return `
+      <button type="button" class="kb-key ${className}" data-char="${char}"
+              ${getVariants(char).length ? 'data-variants' : ''}
+              title="${keyTitle(char)}${altDigit === null ? '' : ` — Alt+${altDigit}`}">
+        <span class="key-char ${isMark ? 'combining-char' : ''}">${display}</span>
+        ${altDigit === null ? '' : `<span class="key-shortcut" aria-hidden="true">${altDigit}</span>`}
+      </button>`;
   }
 
-  _renderQuickBar() {
-    const bar = this.container.querySelector('#quickVedicBar');
-    if (!bar) return;
-
-    // The most vital Vedic and Sanskrit marks for rapid composition
-    const quickItems = [
-      { char: '\u0951', display: '◌॑', name: 'स्वरित/उदात्त', code: 'U+0951' },
-      { char: '\u0952', display: '◌॒', name: 'अनुदात्त', code: 'U+0952' },
-      { char: '\u1CDA', display: '◌᳚', name: 'दीर्घ स्वरित', code: 'U+1CDA' },
-      { char: '\u0951\u0951', display: '◌॑॑', name: 'द्वि-स्वरित', code: '2×U+0951' },
-      { char: '\u094D', display: '◌्', name: 'हलन्त', code: 'U+094D' },
-      { char: '\u0902', display: '◌ं', name: 'अनुस्वार', code: 'U+0902' },
-      { char: '\u0903', display: '◌ः', name: 'विसर्ग', code: 'U+0903' },
-      { char: '\u0901', display: '◌ँ', name: 'चन्द्रबिन्दु', code: 'U+0901' },
-      { char: '\u093D', display: 'ऽ', name: 'अवग्रह', code: 'U+093D' },
-      { char: '\u0964', display: '।', name: 'दण्ड', code: 'U+0964' },
-      { char: '\u0965', display: '॥', name: 'द्विदण्ड', code: 'U+0965' },
-      { char: '\u0950', display: 'ॐ', name: 'ॐ', code: 'U+0950' },
-      { char: '\u1CF5', display: 'ᳵ', name: 'जिह्वामूलीय', code: 'U+1CF5' },
-      { char: '\u1CF6', display: 'ᳶ', name: 'उपध्मानीय', code: 'U+1CF6' }
-    ];
-
-    let html = '<span class="quick-bar-label">त्वरित-चिह्नानि:</span>';
-    quickItems.forEach((item) => {
-      html += `
-        <button type="button" class="kb-key key-vedic quick-key" 
-                data-char="${item.char}" 
-                title="${item.name} (${item.code})">
-          <span class="key-char ${item.display.startsWith('◌') ? 'combining-char' : ''}">${item.display}</span>
-        </button>
-      `;
-    });
-
-    bar.innerHTML = html;
-
-    // Attach click listeners
-    bar.querySelectorAll('.quick-key').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const char = btn.dataset.char;
-        if (char) {
-          this.editor.insertText(char);
-        }
-      });
-    });
-  }
-
-  _bindActionKeys() {
-    const viramaBtn = this.container.querySelector('#kbViramaKey');
-    viramaBtn?.addEventListener('click', () => {
-      this.editor.insertText('\u094D');
-    });
-
-    const spaceBtn = this.container.querySelector('#kbSpaceKey');
-    spaceBtn?.addEventListener('click', () => {
-      this.editor.insertText(' ');
-    });
-
-    const backspaceBtn = this.container.querySelector('#kbBackspaceKey');
-    backspaceBtn?.addEventListener('click', () => {
-      const textarea = this.editor.textarea;
-      const start = textarea.selectionStart;
-      const end = textarea.selectionEnd;
-
-      if (start === end) {
-        if (start > 0) {
-          // Check if previous character is a combining character
-          // Deleting 1 Unicode code point or 1 UTF-16 code unit
-          const val = textarea.value;
-          // Look back 1 code point
-          let deleteCount = 1;
-          // If surrogate pair
-          if (start >= 2 && /[\uD800-\uDBFF]/.test(val[start - 2])) {
-            deleteCount = 2;
-          }
-          textarea.setRangeText('', start - deleteCount, start, 'end');
-          textarea.dispatchEvent(new Event('input', { bubbles: true }));
-          textarea.focus();
-        }
-      } else {
-        textarea.setRangeText('', start, end, 'end');
-        textarea.dispatchEvent(new Event('input', { bubbles: true }));
-        textarea.focus();
-      }
-    });
-
-    const enterBtn = this.container.querySelector('#kbEnterKey');
-    enterBtn?.addEventListener('click', () => {
-      this.editor.insertText('\n');
-    });
+  _sectionHtml(title, chars, className = '') {
+    return `
+      <div class="key-section">
+        <div class="key-section-header">${title}</div>
+        <div class="key-grid ${className}">${chars.map((char) => this._keyHtml(char)).join('')}</div>
+      </div>`;
   }
 
   _renderKeys() {
     const body = this.container.querySelector('#kbBody');
-    if (!body) return;
+    const chars = (items) => items.map((item) => item.char);
+    const section = (title, items) => this._sectionHtml(title, chars(items));
 
-    let html = '';
+    const vedic = () => {
+      const frequent = this._frequentMarks();
+      return (frequent.length ? this._sectionHtml('Most used', frequent) : '')
+        + section('वैदिक स्वराः (Vedic Tone Marks)', VEDIC_SVARA_MARKS);
+    };
+    const signs = () => section('अङ्काः (Numerals)', DEVANAGARI_DIGITS)
+      + section('चिह्नानि (Signs & Punctuation)', SANSKRIT_SIGNS)
+      + CONSONANT_GROUPS.slice(-2).map((group) => section(group.group, group.items)).join('')
+      + section('मात्राः (Vowel Signs)', MATRAS)
+      + section('स्वराः (Vowels)', VOWELS);
 
-    if (this.currentCategory === 'vedic' || this.currentCategory === 'all') {
-      html += this._renderKeySection('वैदिक स्वराः एवं चिह्न-विशेषाः (Vedic Tone Marks & Extensions)', VEDIC_SVARA_MARKS, 'vedic-grid');
-    }
+    const pages = {
+      main: () => `<div class="kb-main">${MAIN_ROWS.flat().map((char) => this._keyHtml(char)).join('')}</div>`,
+      vedic,
+      signs,
+      all: () => vedic()
+        + CONSONANT_GROUPS.slice(0, -2).map((group) => section(group.group, group.items)).join('')
+        + signs()
+    };
+    body.innerHTML = pages[this.currentCategory]();
+    body.classList.toggle('is-main', this.currentCategory === 'main');
+    body.scrollTop = 0;
 
-    if (this.currentCategory === 'matras' || this.currentCategory === 'all') {
-      html += this._renderKeySection('स्वरमात्राः (Dependent Vowel Signs - Mātrās)', MATRAS, 'wide-grid');
-      html += this._renderKeySection('संस्कृत चिह्नानि (Virāma, Anusvāra, Visarga & Punctuation)', SANSKRIT_SIGNS, 'wide-grid');
-    }
+    this.showsVowelSigns = false;
+    this._updateVowelKeys();
+  }
 
-    if (this.currentCategory === 'vowels' || this.currentCategory === 'all') {
-      html += this._renderKeySection('स्वतन्त्र स्वराः (Independent Vowels - Svaras)', VOWELS, 'wide-grid');
-    }
+  /** Show on the vowel keys what they will type at the cursor */
+  _updateVowelKeys() {
+    const { textarea } = this.editor;
+    const before = textarea.value.slice(Math.max(0, textarea.selectionStart - 2), textarea.selectionStart);
+    const showSigns = this.settings.get('smartVowels') && endsInConsonant(before);
+    if (showSigns === this.showsVowelSigns) return;
+    this.showsVowelSigns = showSigns;
 
-    if (this.currentCategory === 'consonants' || this.currentCategory === 'all') {
-      CONSONANT_GROUPS.forEach((group) => {
-        html += this._renderKeySection(group.group, group.items, 'wide-grid');
-      });
-    }
-
-    if (this.currentCategory === 'digits' || this.currentCategory === 'all') {
-      html += this._renderKeySection('देवनागरी अङ्काः (Devanāgarī Numerals)', DEVANAGARI_DIGITS, 'wide-grid');
-    }
-
-    body.innerHTML = html;
-
-    // Attach click listeners to all generated keys
-    body.querySelectorAll('.kb-key').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const char = btn.dataset.char;
-        if (char) {
-          this.editor.insertText(char);
-        }
-      });
+    this.container.querySelectorAll('.kb-main .kb-key').forEach((key) => {
+      const sign = VOWEL_SIGNS[key.dataset.char];
+      if (!sign) return;
+      const label = key.querySelector('.key-char');
+      label.textContent = showSigns ? toDisplay(sign) : key.dataset.char;
+      label.classList.toggle('combining-char', showSigns);
     });
   }
 
-  _renderKeySection(title, items, gridClass = '') {
-    let keysHtml = '';
-    items.forEach((item) => {
-      const isVedic = item.code && (item.code.startsWith('U+1C') || item.code.includes('U+0951') || item.code.includes('U+0952'));
-      const isCombining = item.isCombining || item.display.startsWith('◌');
+  /* ------------------------------------------------------------------ Typing */
 
-      keysHtml += `
-        <button type="button" 
-                class="kb-key ${isVedic ? 'key-vedic' : ''}" 
-                data-char="${item.char}"
-                title="${item.name} (${item.code})${item.description ? ' - ' + item.description : ''}">
-          <span class="key-char ${isCombining ? 'combining-char' : ''}">${item.display}</span>
-        </button>
-      `;
+  /** The find bar has fields this keyboard can type into as well */
+  _focusedField() {
+    const active = document.activeElement;
+    return active?.matches('input[data-vk]') ? active : null;
+  }
+
+  insert(char) {
+    const field = this._focusedField();
+    if (field) insertAtCursor(field, char);
+    else this.editor.insertText(char);
+    this._countUsage(char);
+  }
+
+  _pressKey(key) {
+    if (key.dataset.act === 'backspace') return this._backspace();
+    if (key.dataset.act === 'enter') return this._enter();
+
+    let { char } = key.dataset;
+    // Only the main page is smart; the other pages type exactly what they show
+    if (this.settings.get('smartVowels') && key.closest('.kb-main')) {
+      const target = this._focusedField() || this.editor.textarea;
+      char = resolveVowel(target.value.slice(0, target.selectionStart), char);
+    }
+    this.insert(char);
+  }
+
+  _enter() {
+    const field = this._focusedField();
+    if (field) field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    else this.editor.insertText('\n');
+  }
+
+  /** Delete the selection or one code point, so marks can be removed one by one */
+  _backspace() {
+    const target = this._focusedField() || this.editor.textarea;
+    const { selectionStart: start, selectionEnd: end, value } = target;
+    if (start === end && start === 0) return;
+    const from = start !== end ? start : start - [...value.slice(Math.max(0, start - 2), start)].at(-1).length;
+    target.setRangeText('', from, end, 'end');
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    target.focus();
+    if (target === this.editor.textarea) this.editor.revealPosition();
+  }
+
+  /** Vedic marks that are not on the main page or svara bar, most used first */
+  _frequentMarks() {
+    const usage = readJson(USAGE_KEY, {});
+    return Object.keys(usage)
+      .filter((char) => KEY_INFO.has(char))
+      .sort((a, b) => usage[b] - usage[a])
+      .slice(0, 10);
+  }
+
+  _countUsage(char) {
+    if (!KEY_INFO.has(char) || SVARA_BAR.includes(char) || MAIN_ROWS.flat().includes(char)) return;
+    if (!VEDIC_SVARA_MARKS.some((mark) => mark.char === char)) return;
+    const usage = readJson(USAGE_KEY, {});
+    writeJson(USAGE_KEY, { ...usage, [char]: (usage[char] || 0) + 1 });
+  }
+
+  /* ------------------------------------------------------------------ Pointer handling */
+
+  _bindKeys() {
+    // Keep the caret and selection in the field being typed into
+    this.container.addEventListener('mousedown', (e) => {
+      if (!e.target.closest('.kb-resizer')) e.preventDefault();
+    });
+    this.container.addEventListener('contextmenu', (e) => {
+      const key = e.target.closest('.kb-key');
+      if (!key) return;
+      e.preventDefault();
+      if (e.pointerType === 'mouse') this._openVariants(key);
     });
 
-    return `
-      <div class="key-section">
-        <div class="key-section-header">${title}</div>
-        <div class="key-grid ${gridClass}">
-          ${keysHtml}
-        </div>
-      </div>
-    `;
+    this.container.addEventListener('pointerdown', (e) => {
+      const key = e.target.closest('[data-char], [data-act]');
+      if (key && e.button === 0) this._pressStart(key, e);
+    });
+    window.addEventListener('pointermove', (e) => this._pressMove(e));
+    window.addEventListener('pointerup', (e) => this._pressEnd(e));
+    window.addEventListener('pointercancel', (e) => this._pressCancel(e.pointerId));
+
+    // Keyboard and assistive technology activate a key without pointer events
+    this.container.addEventListener('click', (e) => {
+      const key = e.target.closest('[data-char], [data-act]');
+      if (!key) return;
+      const fromPointer = e.detail !== 0 && this.lastPointer?.key === key && performance.now() - this.lastPointer.time < 1000;
+      if (!fromPointer) this._pressKey(key);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.variants.classList.contains('visible')) {
+        e.preventDefault();
+        this._closeVariants();
+        return;
+      }
+      const digit = /^Digit(\d)$/.exec(e.code)?.[1];
+      if (!digit || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (document.activeElement !== this.editor.textarea && !this._focusedField()) return;
+      e.preventDefault();
+      this.insert(SVARA_BAR[(Number(digit) + 9) % 10]);
+    });
+  }
+
+  _pressStart(key, e) {
+    this._closeVariants();
+    // Typing with two thumbs: the next key completes the one still held
+    for (const press of this.presses.values()) this._commit(press);
+
+    const press = { key, pointerId: e.pointerId, isDone: false, timer: null };
+    this.presses.set(e.pointerId, press);
+    this.lastPointer = { key, time: performance.now() };
+    key.classList.add('pressed');
+
+    if (e.pointerType === 'touch' && this.settings.get('keyFeedback')) {
+      navigator.vibrate?.(8);
+      this._showPreview(key);
+    }
+
+    if (key.dataset.act === 'backspace') {
+      press.isDone = true;
+      this._backspace();
+      const repeat = () => {
+        this._backspace();
+        press.timer = setTimeout(repeat, REPEAT_MS);
+      };
+      press.timer = setTimeout(repeat, REPEAT_DELAY_MS);
+    } else if (key.hasAttribute('data-variants')) {
+      press.timer = setTimeout(() => {
+        press.isDone = true;
+        press.choosesVariant = true;
+        this._hidePreview();
+        this._openVariants(key);
+      }, LONG_PRESS_MS);
+    }
+  }
+
+  _pressMove(e) {
+    const press = this.presses.get(e.pointerId);
+    if (!press) return;
+    if (press.choosesVariant) {
+      this._highlightVariant(this._variantAt(e));
+      return;
+    }
+    // Sliding off a key cancels it
+    const box = press.key.getBoundingClientRect();
+    const slack = 10;
+    if (e.clientX < box.left - slack || e.clientX > box.right + slack
+      || e.clientY < box.top - slack || e.clientY > box.bottom + slack) {
+      this._pressCancel(e.pointerId);
+    }
+  }
+
+  _pressEnd(e) {
+    const press = this.presses.get(e.pointerId);
+    if (!press) return;
+    if (press.choosesVariant) {
+      // Released on the key itself: leave the choices open to be tapped
+      const variant = this._variantAt(e);
+      if (variant) this._chooseVariant(variant);
+    } else {
+      this._commit(press);
+    }
+    this._release(press);
+  }
+
+  _pressCancel(pointerId) {
+    const press = this.presses.get(pointerId);
+    if (press) this._release(press);
+  }
+
+  _commit(press) {
+    clearTimeout(press.timer);
+    if (press.isDone) return;
+    press.isDone = true;
+    this._pressKey(press.key);
+  }
+
+  _release(press) {
+    clearTimeout(press.timer);
+    press.key.classList.remove('pressed');
+    this.lastPointer = { key: press.key, time: performance.now() };
+    this.presses.delete(press.pointerId);
+    this._hidePreview();
+  }
+
+  /* ------------------------------------------------------------------ Preview and variants */
+
+  _createOverlays() {
+    this.preview = document.createElement('div');
+    this.preview.className = 'kb-preview';
+    this.preview.setAttribute('aria-hidden', 'true');
+
+    this.variants = document.createElement('div');
+    this.variants.className = 'kb-variants';
+    this.variants.setAttribute('role', 'group');
+    this.variants.setAttribute('aria-label', 'Key variants');
+    this.variants.addEventListener('mousedown', (e) => e.preventDefault());
+    this.variants.addEventListener('click', (e) => {
+      const variant = e.target.closest('[data-variant]');
+      if (variant) this._chooseVariant(variant);
+    });
+    document.body.append(this.preview, this.variants);
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.variants.contains(e.target)) this._closeVariants();
+    }, true);
+  }
+
+  /** Place an overlay above a key, inside the window */
+  _placeAbove(overlay, key) {
+    const box = key.getBoundingClientRect();
+    const left = clamp(box.left + box.width / 2 - overlay.offsetWidth / 2, 6, window.innerWidth - overlay.offsetWidth - 6);
+    overlay.style.left = `${left}px`;
+    overlay.style.top = `${Math.max(6, box.top - overlay.offsetHeight - 8)}px`;
+  }
+
+  _showPreview(key) {
+    const label = key.querySelector('.key-char');
+    if (!label) return;
+    this.preview.textContent = label.textContent;
+    this.preview.classList.add('visible');
+    this._placeAbove(this.preview, key);
+  }
+
+  _hidePreview() {
+    this.preview.classList.remove('visible');
+  }
+
+  _openVariants(key) {
+    const chars = getVariants(key.dataset.char);
+    if (!chars.length) return;
+    this.variants.innerHTML = chars.map((char) => `
+      <button type="button" class="kb-variant" data-variant="${char}" title="${keyTitle(char)}">${toDisplay(char)}</button>`).join('');
+    this.variants.classList.add('visible');
+    this._placeAbove(this.variants, key);
+  }
+
+  _closeVariants() {
+    this.variants?.classList.remove('visible');
+  }
+
+  _variantAt(e) {
+    return document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-variant]') ?? null;
+  }
+
+  _highlightVariant(variant) {
+    this.variants.querySelectorAll('[data-variant]').forEach((el) => el.classList.toggle('active', el === variant));
+  }
+
+  _chooseVariant(variant) {
+    this._closeVariants();
+    this.insert(variant.dataset.variant);
+  }
+
+  /* ------------------------------------------------------------------ Size and position */
+
+  /** Small screens decide the position themselves; the choice applies to large ones */
+  getDock() {
+    const isLandscapePhone = window.innerHeight <= 500 && window.innerWidth >= 560 && window.innerWidth > window.innerHeight;
+    if (isLandscapePhone) return 'side';
+    return window.innerWidth <= 860 ? 'bottom' : this.settings.get('keyboardDock');
+  }
+
+  applyLayout() {
+    const dock = this.getDock();
+    this.dock = dock;
+    this.container.parentElement.dataset.dock = dock;
+    this.container.querySelector('.kb-resizer').setAttribute('aria-orientation', dock === 'side' ? 'vertical' : 'horizontal');
+
+    const next = DOCKS[(DOCKS.indexOf(dock) + 1) % DOCKS.length];
+    const dockBtn = this.container.querySelector('#kbDockBtn');
+    const label = { bottom: 'Dock keyboard at the bottom', side: 'Dock keyboard at the side', float: 'Float the keyboard' }[next];
+    dockBtn.title = label;
+    dockBtn.setAttribute('aria-label', label);
+    dockBtn.dataset.next = next;
+
+    const { style } = this.container;
+    const setSize = (name, value, max) => {
+      if (value === null) style.removeProperty(name);
+      else style.setProperty(name, `${clamp(value, 220, max)}px`);
+    };
+    setSize('--keyboard-height', this.settings.get('keyboardHeight'), window.innerHeight * 0.7);
+    setSize('--keyboard-width', this.settings.get('keyboardWidth'), window.innerWidth * 0.6);
+
+    const position = dock === 'float' ? this.settings.get('keyboardPosition') : null;
+    if (position) this._moveTo(position);
+    else {
+      style.removeProperty('left');
+      style.removeProperty('bottom');
+    }
+    this._updateVowelKeys();
+  }
+
+  _moveTo({ left, bottom }) {
+    const { offsetWidth, offsetHeight, style } = this.container;
+    style.left = `${clamp(left, 0, window.innerWidth - offsetWidth)}px`;
+    style.bottom = `${clamp(bottom, 0, window.innerHeight - offsetHeight)}px`;
+  }
+
+  _bindResizer() {
+    const resizer = this.container.querySelector('.kb-resizer');
+    const sizeName = () => (this.dock === 'side' ? 'keyboardWidth' : 'keyboardHeight');
+    const currentSize = () => (this.dock === 'side' ? this.container.offsetWidth : this.container.offsetHeight);
+    const resize = (size) => {
+      const max = this.dock === 'side' ? window.innerWidth * 0.6 : window.innerHeight * 0.7;
+      this.settings.set(sizeName(), Math.round(clamp(size, 220, max)));
+    };
+
+    resizer.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      resizer.setPointerCapture(e.pointerId);
+      const start = { x: e.clientX, y: e.clientY, size: currentSize() };
+      const move = (ev) => resize(start.size + (this.dock === 'side' ? start.x - ev.clientX : start.y - ev.clientY));
+      const stop = () => {
+        resizer.removeEventListener('pointermove', move);
+        this.editor.revealPosition();
+      };
+      resizer.addEventListener('pointermove', move);
+      resizer.addEventListener('lostpointercapture', stop, { once: true });
+    });
+    resizer.addEventListener('dblclick', () => this.settings.set(sizeName(), null));
+    resizer.addEventListener('keydown', (e) => {
+      const step = { ArrowUp: 16, ArrowLeft: 16, ArrowDown: -16, ArrowRight: -16 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      resize(currentSize() + step);
+    });
+  }
+
+  /** A floating keyboard is moved by its header */
+  _bindFloating() {
+    const header = this.container.querySelector('.keyboard-header');
+    header.addEventListener('pointerdown', (e) => {
+      if (this.dock !== 'float' || e.button !== 0 || e.target.closest('button')) return;
+      header.setPointerCapture(e.pointerId);
+      const box = this.container.getBoundingClientRect();
+      const offset = { x: e.clientX - box.left, y: box.bottom - e.clientY };
+      const move = (ev) => this._moveTo({
+        left: ev.clientX - offset.x,
+        bottom: window.innerHeight - ev.clientY - offset.y
+      });
+      const stop = () => {
+        header.removeEventListener('pointermove', move);
+        const { left, bottom } = this.container.getBoundingClientRect();
+        this.settings.set('keyboardPosition', { left: Math.round(left), bottom: Math.round(window.innerHeight - bottom) });
+      };
+      header.addEventListener('pointermove', move);
+      header.addEventListener('lostpointercapture', stop, { once: true });
+    });
   }
 }

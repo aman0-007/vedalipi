@@ -57,18 +57,20 @@ test('the app starts when browser storage is blocked', async () => {
   assert.deepEqual(page.errors, []);
 });
 
-test('sample texts open, asking first when there are unsaved changes', async () => {
+test('sample texts open without losing the document being written', async () => {
   const page = await app.open();
-  await page.selectOption('#sampleSelect', 'gayatri-mantra');
+  await setText(page, 'मम');
+  const openSample = async (id) => {
+    await page.click('#documentsBtn');
+    await page.click(`[data-sample="${id}"]`);
+  };
+  await openSample('gayatri-mantra');
   assert.equal(await page.inputValue('#filenameInput'), 'gayatri-mantra.txt');
-  const gayatri = await value(page);
-  await page.keyboard.type('1');
-  page.once('dialog', (d) => d.dismiss());
-  await page.selectOption('#sampleSelect', 'rigveda-1-1');
-  assert.equal((await value(page)).length, gayatri.length + 1);
-  page.once('dialog', (d) => d.accept());
-  await page.selectOption('#sampleSelect', 'rigveda-1-1');
+  await openSample('rigveda-1-1');
   assert.match(await value(page), /अ॒ग्निमी॑ळे/);
+  // Untouched samples are not listed as documents
+  await page.click('#documentsBtn');
+  assert.deepEqual(await page.$$eval('#documentList .doc-name', (els) => els.map((el) => el.textContent)), ['rigveda-1-1.txt', 'sri_suktam.txt']);
 });
 
 const pick = async (page, name, buffer) => {
@@ -117,8 +119,8 @@ test('every toolbar control is on screen at every width', async () => {
   for (const width of [320, 360, 412, 480, 520, 521, 600, 768, 769, 860, 861, 900, 901, 1260, 1261, 1280, 1366, 1400, 1401, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForTimeout(200); // buttons animate to their new size
-    const outside = await page.evaluate(() => [...document.querySelectorAll('#appHeader button, #appHeader input, #appHeader select')]
-      .filter((el) => { const r = el.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.width < 20; })
+    const outside = await page.evaluate(() => [...document.querySelectorAll('#appHeader button, #appHeader input')].filter((el) => el.offsetParent)
+      .filter((el) => { const r = el.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.width < 26; })
       .map((el) => el.id));
     assert.deepEqual(outside, [], `${width}px`);
   }

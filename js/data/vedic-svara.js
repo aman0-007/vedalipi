@@ -201,6 +201,14 @@ export const VEDIC_SVARA_MARKS = [
     isCombining: false
   },
   {
+    char: '\uA8F3',
+    display: '\uA8F3',
+    name: 'यजुर्वेदीय अनुस्वार (gum̐)',
+    code: 'U+A8F3',
+    description: 'Devanagari Sign Candrabindu Virama',
+    isCombining: false
+  },
+  {
     char: '३',
     display: '३',
     name: 'प्लुत (Pluta Elongation Mark)',

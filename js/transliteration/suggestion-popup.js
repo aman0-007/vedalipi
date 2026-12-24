@@ -137,7 +137,8 @@ export class PhoneticSuggester {
     }
 
     const extracted = this._extractCurrentWord();
-    if (!extracted || extracted.word.length === 0) {
+    // Not while the find bar is changing the text
+    if (!extracted || document.activeElement !== this.textarea) {
       this.hide();
       return;
     }

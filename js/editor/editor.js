@@ -19,7 +19,7 @@ export class SanskritEditor {
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
     this.options = Object.assign({
       minFontSize: 18,
-      maxFontSize: 36,
+      maxFontSize: 48,
       defaultFontSize: isMobile ? 24 : 26,
       maxHistory: 100
     }, options);
@@ -62,6 +62,7 @@ export class SanskritEditor {
     if (window.ResizeObserver) {
       const ro = new ResizeObserver(() => {
         this.updateLineNumbers();
+        this._notifyCursor();
       });
       ro.observe(this.textarea);
     }
@@ -158,7 +159,31 @@ export class SanskritEditor {
    */
   insertText(char) {
     insertAtCursor(this.textarea, char);
-    this.updateLineNumbers();
+    this.revealPosition();
+  }
+
+  /**
+   * Replace a range as one undo step, without moving the focus
+   */
+  replaceRange(start, end, text) {
+    this._flushHistorySnapshot();
+    this.textarea.setRangeText(text, start, end, 'end');
+    this.textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    this._flushHistorySnapshot();
+  }
+
+  /**
+   * Scroll so that a position is visible. Browsers only do this for typed keys,
+   * not for text inserted by the virtual keyboard.
+   */
+  revealPosition(position = this.textarea.selectionStart, { center = false } = {}) {
+    const { textarea, lineHeight } = this;
+    const top = this.getCaretCoordinates(position).top - textarea.getBoundingClientRect().top;
+    const above = top - 8;
+    const below = top + lineHeight - textarea.clientHeight;
+    if (above >= 0 && below <= 0) return;
+    if (center) textarea.scrollTop += top - textarea.clientHeight / 3;
+    else textarea.scrollTop += above < 0 ? above : below;
   }
 
   /**
@@ -431,18 +456,13 @@ export class SanskritEditor {
     }
 
     this.updateLineNumbers();
+    this._notifyCursor();
   }
 
-  zoomIn() {
-    this.setFontSize(this.fontSize + 2);
-  }
-
-  zoomOut() {
-    this.setFontSize(this.fontSize - 2);
-  }
-
-  resetZoom() {
-    this.setFontSize(this.options.defaultFontSize);
+  /** @param {number} ratio line height as a multiple of the font size */
+  setLineSpacing(ratio) {
+    this.lineHeightRatio = ratio;
+    this.setFontSize(this.fontSize);
   }
 
   /**

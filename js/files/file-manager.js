@@ -14,6 +14,8 @@ export class FileManager {
   constructor(editor, elements = {}) {
     this.editor = editor;
     this.elements = elements;
+    /** @type {import('./document-library.js').DocumentLibrary} set by the app */
+    this.library = null;
     this.currentFileName = 'vedic_document.txt';
     this.format = DEFAULT_FORMAT; // line endings and byte order mark of the file
     this.isDirty = false;
@@ -70,43 +72,30 @@ export class FileManager {
   }
 
   /**
-   * Create a new document
-   * @param {boolean} force bypass unsaved warning
+   * Switch to another document. The open one stays in the library.
+   * @returns {boolean} false when the user chose to stay
    */
-  createNewFile(force = false) {
-    if (this.isDirty && !force) {
-      const confirmDiscard = window.confirm('You have unsaved changes. Do you want to create a new file and discard current changes?');
-      if (!confirmDiscard) return false;
-    }
-
-    this.restoreDocument({ text: '', fileName: 'untitled.txt' });
+  openDocument(doc) {
+    if (!this.library.leave()) return false;
+    this.library.adopt(doc);
+    this.restoreDocument(doc);
+    this.library.save();
     return true;
   }
 
-  /**
-   * Open a built-in text
-   * @returns {boolean} false when the user kept their unsaved changes
-   */
+  createNewFile() {
+    return this.openDocument({ text: '', fileName: 'untitled.txt' });
+  }
+
   openSample({ id, content }) {
-    if (this.isDirty && !window.confirm('You have unsaved changes. Discard them and open the sample text?')) {
-      return false;
-    }
-    this.restoreDocument({ text: content, fileName: `${id}.txt` });
-    return true;
+    return this.openDocument({ text: content, fileName: `${id}.txt`, isSample: true });
   }
 
   /**
    * Trigger open file picker
    */
   promptOpenFile() {
-    if (this.isDirty) {
-      const confirmDiscard = window.confirm('You have unsaved changes. Do you want to open a new file and discard current changes?');
-      if (!confirmDiscard) return;
-    }
-
-    if (this.elements.fileInput) {
-      this.elements.fileInput.click();
-    }
+    this.elements.fileInput?.click();
   }
 
   /**
@@ -125,12 +114,14 @@ export class FileManager {
       return;
     }
 
+    let content;
     try {
-      const { text, format } = decodeText(buffer);
-      this.restoreDocument({ text, fileName: file.name, format });
+      content = decodeText(buffer);
     } catch {
       window.alert(`"${file.name}" was not opened because it is not UTF-8 text. Please convert it to UTF-8 (Unicode) first.`);
+      return;
     }
+    this.openDocument({ ...content, fileName: file.name });
   }
 
   /** Size in bytes of the file as it would be saved */
@@ -213,10 +204,6 @@ export class FileManager {
 
       const files = e.dataTransfer?.files;
       if (files && files.length > 0) {
-        if (this.isDirty) {
-          const confirmDiscard = window.confirm('You have unsaved changes. Discard and open dropped file?');
-          if (!confirmDiscard) return;
-        }
         this.loadFile(files[0]);
       }
     });

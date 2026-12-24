@@ -3,58 +3,43 @@
  * Manages buttons, menus, stats displays, and Unicode inspector
  */
 
-import { VEDIC_SAMPLE_TEXTS } from '../data/vedic-svara.js';
-
-const THEME_KEY = 'sanskrit_editor_theme';
-
-// Browsers can block storage, in which case the theme just is not remembered
-function readSavedTheme() {
-  try {
-    return localStorage.getItem(THEME_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function saveTheme(theme) {
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-  } catch {
-    // Not remembered
-  }
-}
-
 export class Toolbar {
   /**
    * @param {import('../editor/editor.js').SanskritEditor} editor 
    * @param {import('../files/file-manager.js').FileManager} fileManager 
    * @param {import('../keyboard/keyboard.js').VirtualKeyboard} keyboard 
+   * @param {import('../settings.js').Settings} settings
    * @param {Object} domElements 
    * @param {import('../transliteration/suggestion-popup.js').PhoneticSuggester} [phoneticSuggester]
    */
-  constructor(editor, fileManager, keyboard, domElements, phoneticSuggester = null) {
+  constructor(editor, fileManager, keyboard, settings, domElements, phoneticSuggester = null) {
     this.editor = editor;
     this.fileManager = fileManager;
     this.keyboard = keyboard;
     this.dom = domElements;
     this.phoneticSuggester = phoneticSuggester;
 
-    this.currentTheme = readSavedTheme() || 'light';
+    this.settings = settings;
+    this.systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 
     this._init();
   }
 
   _init() {
-    this._applyTheme(this.currentTheme);
+    this._applyTheme();
+    this.settings.onChange(() => this._applyTheme());
+    this.systemTheme.addEventListener('change', () => this._applyTheme());
     this._bindEvents();
     this._updateStats();
     this._updateSaveBadge();
   }
 
-  _applyTheme(theme) {
+  _applyTheme() {
+    const choice = this.settings.get('theme');
+    const theme = choice === 'system' ? (this.systemTheme.matches ? 'dark' : 'light') : choice;
+    if (theme === this.currentTheme) return;
     this.currentTheme = theme;
     document.documentElement.setAttribute('data-theme', theme);
-    saveTheme(theme);
 
     if (this.dom.themeToggleBtn) {
       const isDark = theme === 'dark';
@@ -78,25 +63,6 @@ export class Toolbar {
   }
 
   _bindEvents() {
-    // Theme toggle
-    this.dom.themeToggleBtn?.addEventListener('click', () => {
-      const next = this.currentTheme === 'dark' ? 'light' : 'dark';
-      this._applyTheme(next);
-    });
-
-    // File action buttons
-    this.dom.newBtn?.addEventListener('click', () => {
-      this.fileManager.createNewFile();
-    });
-
-    this.dom.openBtn?.addEventListener('click', () => {
-      this.fileManager.promptOpenFile();
-    });
-
-    this.dom.saveBtn?.addEventListener('click', () => {
-      this.fileManager.saveFile();
-    });
-
     // Filename editing
     this.dom.filenameInput?.addEventListener('change', (e) => {
       this.fileManager.setFileName(e.target.value);
@@ -111,41 +77,14 @@ export class Toolbar {
       this.editor.redo();
     });
 
-    // Zoom controls
-    this.dom.zoomInBtn?.addEventListener('click', () => {
-      this.editor.zoomIn();
-    });
-
-    this.dom.zoomOutBtn?.addEventListener('click', () => {
-      this.editor.zoomOut();
-    });
-
     // Keyboard toggle
     this.dom.kbToggleBtn?.addEventListener('click', () => {
-      const isVisible = this.keyboard.toggle();
-      this._updateKeyboardToggleBtn(isVisible);
+      this.keyboard.toggle();
     });
 
     window.addEventListener('keyboard-visibility-changed', (e) => {
       this._updateKeyboardToggleBtn(e.detail.isVisible);
     });
-
-    // Copy to clipboard
-    this.dom.copyBtn?.addEventListener('click', async () => {
-      this._showCopyResult(await this._copyText());
-    });
-
-    // Sample texts
-    if (this.dom.sampleSelect) {
-      VEDIC_SAMPLE_TEXTS.forEach(({ id, title }) => {
-        this.dom.sampleSelect.add(new Option(title, id));
-      });
-      this.dom.sampleSelect.addEventListener('change', (e) => {
-        const sample = VEDIC_SAMPLE_TEXTS.find(({ id }) => id === e.target.value);
-        e.target.value = ''; // so the same text can be chosen again
-        if (sample && this.fileManager.openSample(sample)) this.editor.focus();
-      });
-    }
 
     // Listen to editor changes
     this.editor.onChange(() => {
@@ -173,15 +112,19 @@ export class Toolbar {
 
     // Phonetic Suggestions Toggle
     if (this.dom.phoneticToggleBtn && this.phoneticSuggester) {
-      this.dom.phoneticToggleBtn.addEventListener('click', () => {
-        this.phoneticSuggester.toggle();
-      });
-
       this.phoneticSuggester.onStateChange((isEnabled) => {
         this._updatePhoneticToggleBtn(isEnabled);
       });
       this._updatePhoneticToggleBtn(this.phoneticSuggester.enabled);
     }
+  }
+
+  toggleTheme() {
+    this.settings.set('theme', this.currentTheme === 'dark' ? 'light' : 'dark');
+  }
+
+  async copy() {
+    this._showCopyResult(await this._copyText());
   }
 
   /** @returns {Promise<boolean>} whether the text was copied */
@@ -213,6 +156,7 @@ export class Toolbar {
 
   _updatePhoneticToggleBtn(isEnabled) {
     if (!this.dom.phoneticToggleBtn) return;
+    this.dom.phoneticMenuItem?.setAttribute('aria-checked', String(isEnabled));
     if (isEnabled) {
       this.dom.phoneticToggleBtn.classList.add('active');
       this.dom.phoneticToggleBtn.setAttribute('title', 'Phonetic Sanskrit Typing: Active (Type English words to suggest Sanskrit) — Shortcut: Ctrl+M');
@@ -224,6 +168,7 @@ export class Toolbar {
 
   _updateKeyboardToggleBtn(isVisible) {
     if (!this.dom.kbToggleBtn) return;
+    this.dom.kbToggleBtn.setAttribute('aria-pressed', String(isVisible));
     if (isVisible) {
       this.dom.kbToggleBtn.classList.add('btn-active');
     } else {
@@ -233,12 +178,15 @@ export class Toolbar {
 
   _updateSaveBadge(isDirty = this.fileManager.isDirty) {
     if (!this.dom.saveStatusBadge) return;
+    this.dom.saveStatusBadge.title = isDirty
+      ? 'Kept in this browser, but not saved as a file yet'
+      : 'Saved';
     if (isDirty) {
       this.dom.saveStatusBadge.className = 'save-status-badge unsaved';
-      this.dom.saveStatusBadge.innerHTML = `<span class="status-dot"></span>Unsaved`;
+      this.dom.saveStatusBadge.innerHTML = `<span class="status-dot"></span><span class="status-text">Unsaved</span>`;
     } else {
       this.dom.saveStatusBadge.className = 'save-status-badge saved';
-      this.dom.saveStatusBadge.innerHTML = `<span class="status-dot"></span>Saved`;
+      this.dom.saveStatusBadge.innerHTML = `<span class="status-dot"></span><span class="status-text">Saved</span>`;
     }
   }
 

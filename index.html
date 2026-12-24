@@ -27,7 +27,18 @@
     <link rel="stylesheet" href="./css/editor.css" />
     <link rel="stylesheet" href="./css/keyboard.css" />
     <link rel="stylesheet" href="./css/transliteration.css" />
+    <link rel="stylesheet" href="./css/panels.css" />
     <link rel="stylesheet" href="./css/responsive.css" />
+    <link rel="stylesheet" href="./css/print.css" media="print" />
+    <script>
+      // Set the theme before the first paint; js/ui/toolbar.js takes over from here
+      try {
+        const saved = JSON.parse(localStorage.getItem('vedalipi_settings') || '{}').theme
+          || localStorage.getItem('sanskrit_editor_theme') || 'system';
+        const isDark = saved === 'dark' || (saved === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+      } catch {}
+    </script>
   </head>
   <body>
     <!-- Hidden file input for file manager -->
@@ -68,7 +79,7 @@
               spellcheck="false"
             />
             <span id="saveStatusBadge" class="save-status-badge saved" title="File Save Status">
-              <span class="status-dot"></span>Saved
+              <span class="status-dot"></span><span class="status-text">Saved</span>
             </span>
           </div>
         </div>
@@ -77,7 +88,7 @@
         <div class="header-right" id="appToolbar" role="toolbar" aria-label="Editor controls">
           <!-- File Operations -->
           <div class="toolbar-group">
-            <button type="button" id="newBtn" class="btn" title="Create New File (Alt+N)">
+            <button type="button" id="newBtn" data-action="new" class="wide-only btn" title="Create New File (Alt+N)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
@@ -87,66 +98,61 @@
               <span class="btn-text-desktop">New</span>
             </button>
 
-            <button type="button" id="openBtn" class="btn" title="Open .txt File (Ctrl+O)">
+            <button type="button" id="openBtn" data-action="open" class="wide-only btn" title="Open .txt File (Ctrl+O)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
               </svg>
               <span class="btn-text-desktop">Open</span>
             </button>
 
-            <!-- Native select laid over a button, so it opens the platform's own menu -->
-            <label class="btn btn-select" title="Open a sample Vedic text">
+            <button type="button" id="documentsBtn" data-action="documents" class="wide-only btn" title="Recent documents and sample texts">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
-                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
               </svg>
-              <span class="btn-text-desktop">Samples</span>
-              <select id="sampleSelect" aria-label="Open a sample Vedic text">
-                <option value="" selected disabled>Samples…</option>
-              </select>
-            </label>
+              <span class="btn-text-desktop">Documents</span>
+            </button>
 
-            <button type="button" id="saveBtn" class="btn btn-primary" title="Save as UTF-8 .txt (Ctrl+S)">
+            <button type="button" id="saveBtn" data-action="save" class="btn btn-primary" title="Save as UTF-8 .txt (Ctrl+S)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
                 <polyline points="17 21 17 13 7 13 7 21"></polyline>
                 <polyline points="7 3 7 8 15 8"></polyline>
               </svg>
-              <span class="btn-text-desktop">Save UTF-8</span>
+              <span class="btn-text-desktop">Save</span>
             </button>
           </div>
 
-          <div class="toolbar-separator" aria-hidden="true"></div>
+          <div class="toolbar-separator wide-only" aria-hidden="true"></div>
 
           <!-- History: Undo / Redo & Zoom -->
           <div class="toolbar-group">
-            <button type="button" id="undoBtn" class="btn btn-icon" title="Undo (Ctrl+Z)" disabled>
+            <button type="button" id="undoBtn" class="btn btn-icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="1 4 1 10 7 10"></polyline>
                 <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
               </svg>
             </button>
 
-            <button type="button" id="redoBtn" class="btn btn-icon" title="Redo (Ctrl+Y)" disabled>
+            <button type="button" id="redoBtn" class="btn btn-icon" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="23 4 23 10 17 10"></polyline>
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
               </svg>
             </button>
 
-            <button type="button" id="zoomOutBtn" class="btn btn-icon" title="Decrease Font Size">
+            <button type="button" id="zoomOutBtn" data-action="zoomOut" class="wide-only btn btn-icon" title="Decrease Font Size">
               <span style="font-weight: 600; font-size: 11px;">A−</span>
             </button>
-            <button type="button" id="zoomInBtn" class="btn btn-icon" title="Increase Font Size">
+            <button type="button" id="zoomInBtn" data-action="zoomIn" class="wide-only btn btn-icon" title="Increase Font Size">
               <span style="font-weight: 600; font-size: 13px;">A+</span>
             </button>
           </div>
 
-          <div class="toolbar-separator" aria-hidden="true"></div>
+          <div class="toolbar-separator wide-only" aria-hidden="true"></div>
 
           <!-- Sanskrit Modes & Tools -->
           <div class="toolbar-group">
-            <button type="button" id="phoneticToggleBtn" class="btn phonetic-toggle-btn active" title="Phonetic Sanskrit Typing: Active (Type English words to suggest Sanskrit) — Shortcut: Ctrl+M">
+            <button type="button" id="phoneticToggleBtn" data-action="phonetic" class="wide-only btn phonetic-toggle-btn active" title="Phonetic Sanskrit Typing: Active (Type English words to suggest Sanskrit) — Shortcut: Ctrl+M">
               <span class="phonetic-indicator-dot"></span>
               <span style="font-family: var(--font-devanagari); font-weight: 600; font-size: 13px;">सं</span>
               <span class="btn-text-desktop">Phonetic</span>
@@ -166,7 +172,7 @@
               <span class="btn-text-desktop">Keyboard</span>
             </button>
 
-            <button type="button" id="copyBtn" class="btn" title="Copy Text to Clipboard">
+            <button type="button" id="copyBtn" data-action="copy" class="wide-only btn" title="Copy Text to Clipboard">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -175,12 +181,17 @@
             </button>
           </div>
 
-          <div class="toolbar-separator" aria-hidden="true"></div>
+          <div class="toolbar-separator wide-only" aria-hidden="true"></div>
 
           <!-- Theme Toggle -->
           <div class="toolbar-group">
-            <button type="button" id="themeToggleBtn" class="btn btn-icon" title="Toggle Theme" aria-label="Toggle Dark/Light theme">
+            <button type="button" id="themeToggleBtn" data-action="theme" class="wide-only btn btn-icon" title="Toggle Theme" aria-label="Toggle Dark/Light theme">
               <!-- Populated dynamically via JS -->
+            </button>
+            <button type="button" id="moreBtn" class="btn btn-icon" title="More" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle>
+              </svg>
             </button>
           </div>
         </div>
@@ -189,6 +200,23 @@
       <!-- App Workspace: Editor Container & Virtual Keyboard -->
       <main class="app-workspace" id="appWorkspace">
         <div class="editor-wrapper" id="editorContainer">
+          <!-- Find & replace -->
+          <div class="find-bar" id="findBar" role="search" hidden>
+            <div class="find-row">
+              <input type="text" id="findInput" data-vk placeholder="Find" aria-label="Find" autocomplete="off" autocapitalize="off" spellcheck="false" />
+              <span class="find-count" id="findCount" role="status"></span>
+              <button type="button" class="btn btn-icon" data-find="previous" title="Previous (Shift+Enter)" aria-label="Previous match">↑</button>
+              <button type="button" class="btn btn-icon" data-find="next" title="Next (Enter)" aria-label="Next match">↓</button>
+              <button type="button" class="btn btn-icon" data-find="close" title="Close (Esc)" aria-label="Close find">✕</button>
+            </div>
+            <div class="find-row">
+              <input type="text" id="replaceInput" data-vk placeholder="Replace with" aria-label="Replace with" autocomplete="off" autocapitalize="off" spellcheck="false" />
+              <button type="button" class="btn" data-find="replace">Replace</button>
+              <button type="button" class="btn" data-find="replaceAll">All</button>
+            </div>
+            <label class="find-option"><input type="checkbox" id="findIgnoreSvara" checked /> Ignore svaras (अग्नि finds अ॒ग्नि)</label>
+          </div>
+
           <div class="editor-container">
             <!-- Synchronized Line Numbers Gutter -->
             <div class="line-gutter" id="lineGutter" aria-hidden="true">
@@ -208,6 +236,7 @@
                 inputmode="none"
                 aria-label="Sanskrit and Vedic Text Content"
               ></textarea>
+              <div id="findMarkers" class="find-markers" aria-hidden="true"></div>
               <div id="mobileCaret" class="mobile-caret" aria-hidden="true"></div>
             </div>
           </div>
@@ -262,6 +291,155 @@
 
     <!-- Floating Sanskrit Phonetic Suggestions Popup -->
     <div id="phoneticPopup" class="phonetic-popup" role="listbox" aria-label="Sanskrit Transliteration Suggestions"></div>
+
+    <!-- More menu -->
+    <div id="moreMenu" class="menu" role="menu" aria-label="More" hidden>
+      <button type="button" role="menuitem" data-action="new" class="narrow-only"><span>New document</span><kbd>Alt+N</kbd></button>
+      <button type="button" role="menuitem" data-action="open" class="narrow-only"><span>Open file…</span><kbd>Ctrl+O</kbd></button>
+      <button type="button" role="menuitem" data-action="documents" class="narrow-only"><span>Documents &amp; samples…</span></button>
+      <button type="button" role="menuitem" data-action="copy" class="narrow-only"><span>Copy all text</span></button>
+      <button type="button" role="menuitemcheckbox" aria-checked="true" id="phoneticMenuItem" data-action="phonetic" class="narrow-only"><span>Phonetic typing</span></button>
+      <button type="button" role="menuitem" data-action="zoomIn" class="narrow-only"><span>Larger text</span></button>
+      <button type="button" role="menuitem" data-action="zoomOut" class="narrow-only"><span>Smaller text</span></button>
+      <button type="button" role="menuitem" data-action="theme" class="narrow-only"><span>Light / dark theme</span></button>
+      <hr class="narrow-only" />
+      <button type="button" role="menuitem" data-action="find"><span>Find &amp; replace</span><kbd>Ctrl+F</kbd></button>
+      <button type="button" role="menuitem" data-action="print"><span>Print / save as PDF</span><kbd>Ctrl+P</kbd></button>
+      <button type="button" role="menuitem" data-action="focusMode"><span>Focus mode</span><kbd>F9</kbd></button>
+      <hr />
+      <button type="button" role="menuitem" data-action="settings"><span>Settings…</span></button>
+      <button type="button" role="menuitem" data-action="guide"><span>Guide</span></button>
+    </div>
+
+    <button type="button" id="exitFocusBtn" data-action="focusMode" class="btn" title="Leave focus mode (Esc)">✕ <span>Exit focus</span></button>
+
+    <dialog id="documentsDialog" class="panel" aria-labelledby="documentsTitle">
+      <div class="panel-body">
+        <header class="panel-header">
+          <h2 id="documentsTitle">Documents</h2>
+          <button type="button" class="btn btn-icon" data-close aria-label="Close">✕</button>
+        </header>
+        <p class="panel-note">Kept automatically in this browser. Use Save to get a file you can back up or share.</p>
+        <p id="documentsEmpty" class="panel-note" hidden>Nothing here yet.</p>
+        <ul id="documentList" class="doc-list"></ul>
+        <h3>Sample texts</h3>
+        <ul id="sampleList" class="doc-list"></ul>
+      </div>
+    </dialog>
+
+    <dialog id="settingsDialog" class="panel" aria-labelledby="settingsTitle">
+      <div class="panel-body">
+        <header class="panel-header">
+          <h2 id="settingsTitle">Settings</h2>
+          <button type="button" class="btn btn-icon" data-close aria-label="Close">✕</button>
+        </header>
+
+        <h3>Text</h3>
+        <div class="field">
+          <label for="setFontSize">Text size</label>
+          <input type="range" id="setFontSize" data-setting="fontSize" min="16" max="48" step="1" />
+          <output for="setFontSize"></output>
+        </div>
+        <div class="field">
+          <label for="setLineSpacing">Line spacing</label>
+          <input type="range" id="setLineSpacing" data-setting="lineSpacing" min="1.5" max="2.6" step="0.1" />
+          <output for="setLineSpacing"></output>
+        </div>
+        <div class="field">
+          <label for="setLineNumbers">Line numbers</label>
+          <input type="checkbox" id="setLineNumbers" data-setting="lineNumbers" />
+        </div>
+        <div class="field wide-only">
+          <label for="setPageWidth">Page width</label>
+          <select id="setPageWidth" data-setting="pageWidth">
+            <option value="page">Centred page</option>
+            <option value="full">Full window</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setTheme">Theme</label>
+          <select id="setTheme" data-setting="theme">
+            <option value="system">Follow system</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+
+        <h3>Virtual keyboard</h3>
+        <div class="field">
+          <label for="keyboardSize">Height</label>
+          <select id="keyboardSize">
+            <option value="compact">Compact</option>
+            <option value="normal">Normal</option>
+            <option value="large">Large</option>
+            <option value="custom" disabled hidden>Custom (dragged)</option>
+          </select>
+        </div>
+        <div class="field wide-only">
+          <label for="setKeyboardDock">Position</label>
+          <select id="setKeyboardDock" data-setting="keyboardDock">
+            <option value="bottom">Bottom</option>
+            <option value="side">Side</option>
+            <option value="float">Floating window</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setSmartVowels">Smart vowels <small>इ becomes ि after a consonant</small></label>
+          <input type="checkbox" id="setSmartVowels" data-setting="smartVowels" />
+        </div>
+        <div class="field">
+          <label for="setKeyFeedback">Touch feedback <small>Enlarged key and vibration</small></label>
+          <input type="checkbox" id="setKeyFeedback" data-setting="keyFeedback" />
+        </div>
+
+        <footer class="panel-footer">
+          <button type="button" class="btn" id="resetSettings">Reset to defaults</button>
+          <button type="button" class="btn btn-primary" data-close>Done</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog id="guideDialog" class="panel" aria-labelledby="guideTitle">
+      <div class="panel-body">
+        <header class="panel-header">
+          <h2 id="guideTitle"><span class="devanagari">वेदलिपि</span> — how to write</h2>
+          <button type="button" class="btn btn-icon" data-close aria-label="Close">✕</button>
+        </header>
+
+        <h3>Virtual keyboard</h3>
+        <ul class="guide-list">
+          <li>Vowels adapt: <b class="devanagari">क</b> then <b class="devanagari">इ</b> gives <b class="devanagari">कि</b>.</li>
+          <li><b>Hold</b> (or right-click) a key with a dot for more: <b class="devanagari">क</b> offers <b class="devanagari">क्ष</b>, <b class="devanagari">॑</b> offers the other svaritas.</li>
+          <li>Svaras stay in the row above the letters. Add them after the letter and its vowel sign.</li>
+          <li>Drag the keyboard's edge to resize it.</li>
+        </ul>
+
+        <h3>Phonetic typing</h3>
+        <p>With a Latin keyboard, type <b>namaste</b> and press Space for <b class="devanagari">नमस्ते</b>. On a phone, hide the virtual keyboard first. Capitals select special sounds:</p>
+        <dl class="guide-keys">
+          <div><dt>T Th D Dh N</dt><dd class="devanagari">ट ठ ड ढ ण</dd></div>
+          <div><dt>A I U</dt><dd class="devanagari">आ ई ऊ</dd></div>
+          <div><dt>Sh Ri L</dt><dd class="devanagari">ष ऋ ळ</dd></div>
+          <div><dt>M H</dt><dd class="devanagari">ं ः</dd></div>
+        </dl>
+
+        <h3 class="wide-only">Shortcuts</h3>
+        <dl class="guide-keys wide-only">
+          <div><dt>Alt+1 … Alt+0</dt><dd>Svara row</dd></div>
+          <div><dt>Ctrl+F</dt><dd>Find &amp; replace</dd></div>
+          <div><dt>Ctrl+S</dt><dd>Save as file</dd></div>
+          <div><dt>F9</dt><dd>Focus mode</dd></div>
+        </dl>
+
+        <footer class="panel-footer">
+          <span class="panel-note">Find this again under ⋮ → Guide.</span>
+          <button type="button" class="btn btn-primary" data-close autofocus>Start writing</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <!-- Whole text, laid out for printing -->
+    <div id="printArea"></div>
 
     <!-- Application Script (Vanilla ES Module) -->
     <script type="module" src="./js/app.js"></script>
