@@ -1,9 +1,14 @@
-const CACHE_NAME = 'vedalipi-v2';
+const CACHE_NAME = 'vedalipi-v3';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
+  './css/fonts.css',
   './css/base.css',
   './css/layout.css',
   './css/editor.css',
@@ -15,6 +20,7 @@ const APP_SHELL = [
   './js/editor/selection.js',
   './js/files/draft-store.js',
   './js/files/file-manager.js',
+  './js/files/text-format.js',
   './js/keyboard/keyboard.js',
   './js/transliteration/caret-position.js',
   './js/transliteration/phonetic-engine.js',
@@ -22,7 +28,12 @@ const APP_SHELL = [
   './js/ui/shortcuts.js',
   './js/ui/toolbar.js',
   './js/data/devanagari.js',
-  './js/data/vedic-svara.js'
+  './js/data/vedic-svara.js',
+  './fonts/noto-serif-devanagari-devanagari-wght-normal.woff2',
+  './fonts/noto-serif-devanagari-latin-wght-normal.woff2',
+  './fonts/noto-serif-devanagari-latin-ext-wght-normal.woff2',
+  './fonts/inter-latin-wght-normal.woff2',
+  './fonts/jetbrains-mono-latin-wght-normal.woff2'
 ];
 
 self.addEventListener('install', (event) => {
@@ -48,8 +59,6 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
-
 // App files: network first, so deployed updates show up; cache only when offline
 async function networkFirst(event) {
   const { request } = event;
@@ -68,26 +77,10 @@ async function networkFirst(event) {
   }
 }
 
-// Fonts are immutable: cache first
-async function cacheFirst(event) {
-  const { request } = event;
-  const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(request);
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (response.ok || response.type === 'opaque') {
-    event.waitUntil(cache.put(request, response.clone()));
-  }
-  return response;
-}
-
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  const url = new URL(event.request.url);
-  if (url.origin === self.location.origin) {
+  if (new URL(event.request.url).origin === self.location.origin) {
     event.respondWith(networkFirst(event));
-  } else if (FONT_HOSTS.includes(url.hostname)) {
-    event.respondWith(cacheFirst(event));
   }
 });

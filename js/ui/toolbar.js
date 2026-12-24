@@ -5,6 +5,25 @@
 
 import { VEDIC_SAMPLE_TEXTS } from '../data/vedic-svara.js';
 
+const THEME_KEY = 'sanskrit_editor_theme';
+
+// Browsers can block storage, in which case the theme just is not remembered
+function readSavedTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveTheme(theme) {
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // Not remembered
+  }
+}
+
 export class Toolbar {
   /**
    * @param {import('../editor/editor.js').SanskritEditor} editor 
@@ -20,7 +39,7 @@ export class Toolbar {
     this.dom = domElements;
     this.phoneticSuggester = phoneticSuggester;
 
-    this.currentTheme = localStorage.getItem('sanskrit_editor_theme') || 'light';
+    this.currentTheme = readSavedTheme() || 'light';
 
     this._init();
   }
@@ -35,7 +54,7 @@ export class Toolbar {
   _applyTheme(theme) {
     this.currentTheme = theme;
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('sanskrit_editor_theme', theme);
+    saveTheme(theme);
 
     if (this.dom.themeToggleBtn) {
       const isDark = theme === 'dark';
@@ -113,19 +132,20 @@ export class Toolbar {
 
     // Copy to clipboard
     this.dom.copyBtn?.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(this.editor.getText());
-        const originalText = this.dom.copyBtn.innerHTML;
-        this.dom.copyBtn.innerHTML = `✓ Copied`;
-        setTimeout(() => {
-          this.dom.copyBtn.innerHTML = originalText;
-        }, 1500);
-      } catch (err) {
-        // Fallback
-        this.editor.textarea.select();
-        document.execCommand('copy');
-      }
+      this._showCopyResult(await this._copyText());
     });
+
+    // Sample texts
+    if (this.dom.sampleSelect) {
+      VEDIC_SAMPLE_TEXTS.forEach(({ id, title }) => {
+        this.dom.sampleSelect.add(new Option(title, id));
+      });
+      this.dom.sampleSelect.addEventListener('change', (e) => {
+        const sample = VEDIC_SAMPLE_TEXTS.find(({ id }) => id === e.target.value);
+        e.target.value = ''; // so the same text can be chosen again
+        if (sample && this.fileManager.openSample(sample)) this.editor.focus();
+      });
+    }
 
     // Listen to editor changes
     this.editor.onChange(() => {
@@ -164,6 +184,33 @@ export class Toolbar {
     }
   }
 
+  /** @returns {Promise<boolean>} whether the text was copied */
+  async _copyText() {
+    try {
+      await navigator.clipboard.writeText(this.editor.getText());
+      return true;
+    } catch {
+      // Clipboard API unavailable (e.g. plain http): copy through a selection
+      const { textarea } = this.editor;
+      const { selectionStart, selectionEnd } = textarea;
+      textarea.focus();
+      textarea.select();
+      const copied = document.execCommand('copy');
+      textarea.setSelectionRange(selectionStart, selectionEnd);
+      return copied;
+    }
+  }
+
+  _showCopyResult(copied) {
+    const btn = this.dom.copyBtn;
+    this.copyBtnContent ??= btn.innerHTML;
+    btn.textContent = copied ? '✓ Copied' : '✗ Copy failed';
+    clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => {
+      btn.innerHTML = this.copyBtnContent;
+    }, 1500);
+  }
+
   _updatePhoneticToggleBtn(isEnabled) {
     if (!this.dom.phoneticToggleBtn) return;
     if (isEnabled) {
@@ -196,11 +243,12 @@ export class Toolbar {
   }
 
   _updateStats() {
-    const { lines, words, characters, bytes } = this.editor.getMetrics();
+    const { lines, words, characters } = this.editor.getMetrics();
     if (this.dom.statLines) this.dom.statLines.textContent = lines.toString();
     if (this.dom.statWords) this.dom.statWords.textContent = words.toString();
     if (this.dom.statChars) this.dom.statChars.textContent = characters.toString();
     if (this.dom.statBytes) {
+      const bytes = this.fileManager.getSavedSize();
       this.dom.statBytes.textContent = bytes > 1024 
         ? (bytes / 1024).toFixed(1) + ' KB'
         : bytes + ' B';
@@ -210,6 +258,10 @@ export class Toolbar {
   _updateCursorInfo(ctx) {
     if (this.dom.statCursor) {
       this.dom.statCursor.textContent = `Ln ${ctx.line}, Col ${ctx.col}`;
+    }
+    if (this.dom.statInspectChar) this.dom.statInspectChar.textContent = ctx.beforeCluster.trim();
+    if (this.dom.statInspectCodes) {
+      this.dom.statInspectCodes.textContent = ctx.inspectList.map(({ hex }) => hex).join(' ');
     }
   }
 }

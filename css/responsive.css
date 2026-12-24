@@ -2,17 +2,38 @@
    Responsive CSS: Mobile & Tablet Adaptations
    ========================================================================== */
 
-@media (max-width: 900px) {
+/* Make room for the labelled toolbar on laptops, then drop its labels */
+@media (max-width: 1400px) {
+  .brand-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 1260px) {
   .btn-text-desktop {
     display: none;
   }
+}
 
+@media (max-width: 900px) {
   .btn {
     padding: 0 7px;
   }
 
   .header-file-meta .filename-input {
     width: 120px;
+  }
+}
+
+@media (max-width: 860px) {
+  /* The toolbar moves to its own row when it does not fit next to the file name */
+  .app-header {
+    height: auto;
+    min-height: var(--header-height);
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    gap: 6px 8px;
+    overflow-x: visible;
   }
 }
 
@@ -25,15 +46,6 @@
 
   .virtual-keyboard-panel {
     max-height: 60vh;
-  }
-
-  .app-header {
-    padding: 0 10px;
-    gap: 8px;
-  }
-
-  .brand-badge {
-    display: none;
   }
 
   .header-divider {
@@ -107,7 +119,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 520px) {
   :root {
     --keyboard-height: 360px;
   }
@@ -117,7 +129,34 @@
   }
 
   .app-header {
-    padding: 0 6px;
+    padding: 6px;
+  }
+
+  .header-right {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .toolbar-group {
+    gap: 1px;
+  }
+
+  .toolbar-separator {
+    display: none;
+  }
+
+  .btn {
+    padding: 0 5px;
+  }
+
+  .btn-icon {
+    width: 27px;
+    padding: 0;
+  }
+
+  .phonetic-toggle-btn {
+    gap: 3px;
   }
 
   .brand-title {
@@ -136,5 +175,17 @@
   .save-status-badge {
     padding: 1px 5px;
     font-size: 9.5px;
+  }
+}
+
+/* Smallest phones: 11 controls in 320px */
+@media (max-width: 350px) {
+  .btn {
+    padding: 0 3px;
+  }
+
+  .btn-icon {
+    width: 25px;
+    padding: 0;
   }
 }

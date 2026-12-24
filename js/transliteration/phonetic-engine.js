@@ -175,7 +175,7 @@ export const SANSKRIT_DICT = {
   'shrinoti': ['शृणोति'],
   'janati': ['जानाति'],
   'dadati': ['ददाति'],
-  'icfhati': ['इच्छति'],
+  'icchati': ['इच्छति'],
   'namami': ['नमामि'],
 
   // Nouns & Entities
@@ -200,7 +200,6 @@ export const SANSKRIT_DICT = {
   'pushpam': ['पुष्पम्', 'पुष्प'],
   'phalam': ['फलम्', 'फल'],
   'vriksha': ['वृक्षः', 'वृक्ष'],
-  'nadI': ['नदी'],
   'nadi': ['नदी'],
   'sagara': ['सागरः', 'सागर'],
   'parvata': ['पर्वतः', 'पर्वत'],

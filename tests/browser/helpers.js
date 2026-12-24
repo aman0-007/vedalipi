@@ -7,7 +7,7 @@ import { after, before } from 'node:test';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 export const EDITOR = '#sanskritEditor';
 export { devices };
@@ -42,15 +42,15 @@ export function setup() {
     await ctx.browser?.close();
     ctx.server?.close();
   });
-  ctx.open = async (options = {}) => {
+  ctx.open = async ({ initScript, ...options } = {}) => {
     const context = await ctx.browser.newContext({ serviceWorkers: 'block', ...options });
-    // System fonts keep the tests independent of the network
-    await context.route(/fonts\.g/, (route) => route.abort());
+    if (initScript) await context.addInitScript(initScript);
     const page = await context.newPage();
     page.errors = [];
     page.on('pageerror', (err) => page.errors.push(err.message));
     await page.goto(ctx.server.url);
     await page.waitForFunction(() => window.__phoneticSuggester);
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
     return page;
   };
   return ctx;

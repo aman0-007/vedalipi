@@ -392,23 +392,19 @@ export class SanskritEditor {
   }
 
   /**
-   * Metrics calculation: Lines, Words, Characters, Bytes
+   * Metrics calculation: Lines, Words, Characters
    */
   getMetrics() {
     const text = this.textarea.value;
     const lines = text.length === 0 ? 0 : text.split(/\r\n|\r|\n/).length;
 
-    // Split words: whitespace and standard danda punctuation
-    const wordsArray = text.trim().split(/[\s।॥]+/);
-    const words = (text.trim().length === 0 || wordsArray[0] === '') ? 0 : wordsArray.length;
+    // Words are separated by whitespace or dandas; verse numbers and lone marks do not count
+    const words = text.split(/[\s।॥]+/).filter((word) => /\p{L}/u.test(word)).length;
 
     // Unicode code points count (handles astral plane and multi-byte properly)
     const characters = [...text].length;
 
-    // UTF-8 byte count
-    const bytes = new TextEncoder().encode(text).length;
-
-    return { lines, words, characters, bytes };
+    return { lines, words, characters };
   }
 
   /**

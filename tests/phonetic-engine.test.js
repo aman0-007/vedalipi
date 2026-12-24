@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { transliterateLatinToDevanagari as tr, getSanskritSuggestions as suggest } from '../js/transliteration/phonetic-engine.js';
+import { transliterateLatinToDevanagari as tr, getSanskritSuggestions as suggest, SANSKRIT_DICT } from '../js/transliteration/phonetic-engine.js';
 
 test('transliterates common sounds', () => {
   const cases = {
@@ -43,4 +43,8 @@ test('offers both ri spellings, longer words, and the typed text last', () => {
 
 test('words that are Object.prototype properties do not throw', () => {
   assert.ok(suggest('constructor').length > 0);
+});
+
+test('every dictionary key can be reached', () => {
+  for (const key of Object.keys(SANSKRIT_DICT)) assert.match(key, /^[a-z]+$/);
 });

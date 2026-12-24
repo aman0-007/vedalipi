@@ -17,9 +17,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (isStandalone) {
     document.documentElement.style.touchAction = 'manipulation';
     document.body.style.overscrollBehavior = 'none';
-    document.addEventListener('gesturestart', (event) => event.preventDefault(), { passive: false });
-    document.addEventListener('gesturechange', (event) => event.preventDefault(), { passive: false });
-    document.addEventListener('gestureend', (event) => event.preventDefault(), { passive: false });
   }
 
   // DOM references
@@ -106,6 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
     phoneticToggleBtn: document.getElementById('phoneticToggleBtn'),
     kbToggleBtn: document.getElementById('kbToggleBtn'),
     themeToggleBtn: document.getElementById('themeToggleBtn'),
+    sampleSelect: document.getElementById('sampleSelect'),
     copyBtn: document.getElementById('copyBtn'),
     filenameInput: document.getElementById('filenameInput'),
     saveStatusBadge: document.getElementById('saveStatusBadge'),
@@ -113,6 +111,8 @@ document.addEventListener('DOMContentLoaded', () => {
     statWords: document.getElementById('statWords'),
     statChars: document.getElementById('statChars'),
     statBytes: document.getElementById('statBytes'),
+    statInspectChar: document.getElementById('statInspectChar'),
+    statInspectCodes: document.getElementById('statInspectCodes'),
     statCursor: document.getElementById('statCursor')
   };
 

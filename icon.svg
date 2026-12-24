@@ -7,5 +7,5 @@
   </defs>
   <rect width="512" height="512" rx="120" fill="url(#bg)"/>
   <rect x="52" y="52" width="408" height="408" rx="92" fill="#FCFAF5" stroke="#C8C1B2" stroke-width="6"/>
-  <text x="256" y="300" text-anchor="middle" font-family="Noto Serif Devanagari, serif" font-size="220" fill="#B86B27">वे</text>
+  <text x="256" y="354" text-anchor="middle" font-family="Noto Serif Devanagari, serif" font-size="220" fill="#B86B27">वे</text>
 </svg>

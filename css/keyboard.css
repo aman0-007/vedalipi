@@ -196,7 +196,15 @@
 }
 
 .key-char.combining-char {
+  /* The font reserves room for marks above and below; use it so none are cut off */
+  line-height: normal;
+  font-size: 18px;
   color: var(--accent-primary);
+}
+
+/* Must follow the rule above: short keys need smaller marks */
+.quick-key .key-char.combining-char {
+  font-size: 16px;
 }
 
 /* Vedic special highlight keys */

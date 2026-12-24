@@ -89,9 +89,8 @@ export function getCursorContext(textarea) {
   const line = lines.length;
   const col = lines[lines.length - 1].length + 1;
 
-  // Find characters around cursor for Unicode inspection (up to 4 code points backwards)
-  let scanStart = Math.max(0, pos - 4);
-  const clusterStr = val.substring(scanStart, pos);
+  // The character before the cursor with all its combining marks, for Unicode inspection
+  const clusterStr = beforeText.slice(-32).match(/(?:\P{M}\p{M}*|\p{M}+)$/u)?.[0] ?? '';
   const inspectList = inspectUnicode(clusterStr);
 
   return {

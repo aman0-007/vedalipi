@@ -4,6 +4,8 @@
  * Strict requirement: ZERO Unicode normalization or modification.
  */
 
+import { DEFAULT_FORMAT, decodeText, encodeText, normalizeFileName } from './text-format.js';
+
 export class FileManager {
   /**
    * @param {import('../editor/editor.js').SanskritEditor} editor 
@@ -13,6 +15,7 @@ export class FileManager {
     this.editor = editor;
     this.elements = elements;
     this.currentFileName = 'vedic_document.txt';
+    this.format = DEFAULT_FORMAT; // line endings and byte order mark of the file
     this.isDirty = false;
     this.listeners = new Set();
 
@@ -51,21 +54,15 @@ export class FileManager {
   }
 
   setFileName(name) {
-    if (!name || name.trim() === '') {
-      name = 'untitled.txt';
-    }
-    // Ensure .txt extension if not present
-    if (!name.endsWith('.txt')) {
-      name += '.txt';
-    }
-    this.currentFileName = name.trim();
+    this.currentFileName = normalizeFileName(name);
     this._notify();
   }
 
   /**
-   * Replace the whole document state (used for the initial text and drafts)
+   * Replace the whole document state (initial text, drafts and opened files)
    */
-  restoreDocument({ text, fileName, isDirty }) {
+  restoreDocument({ text, fileName, isDirty = false, format = DEFAULT_FORMAT }) {
+    this.format = format;
     this.editor.setText(text, true);
     this.currentFileName = fileName;
     this.isDirty = isDirty;
@@ -82,10 +79,19 @@ export class FileManager {
       if (!confirmDiscard) return false;
     }
 
-    this.editor.setText('', true);
-    this.currentFileName = 'untitled.txt';
-    this.setDirty(false);
-    this._notify();
+    this.restoreDocument({ text: '', fileName: 'untitled.txt' });
+    return true;
+  }
+
+  /**
+   * Open a built-in text
+   * @returns {boolean} false when the user kept their unsaved changes
+   */
+  openSample({ id, content }) {
+    if (this.isDirty && !window.confirm('You have unsaved changes. Discard them and open the sample text?')) {
+      return false;
+    }
+    this.restoreDocument({ text: content, fileName: `${id}.txt` });
     return true;
   }
 
@@ -104,38 +110,39 @@ export class FileManager {
   }
 
   /**
-   * Read file content with UTF-8 encoding (no normalization)
+   * Read a file without changing its characters. A file that is not Unicode text is
+   * refused, because opening it would replace the unreadable bytes for good.
    * @param {File} file 
    */
-  loadFile(file) {
+  async loadFile(file) {
     if (!file) return;
 
-    const reader = new FileReader();
+    let buffer;
+    try {
+      buffer = await file.arrayBuffer();
+    } catch {
+      window.alert(`Error reading file "${file.name}".`);
+      return;
+    }
 
-    reader.onload = (e) => {
-      const content = e.target?.result;
-      if (typeof content === 'string') {
-        // Load exact raw string into editor without any normalization
-        this.editor.setText(content, true);
-        this.currentFileName = file.name;
-        this.setDirty(false);
-        this._notify();
-      }
-    };
+    try {
+      const { text, format } = decodeText(buffer);
+      this.restoreDocument({ text, fileName: file.name, format });
+    } catch {
+      window.alert(`"${file.name}" was not opened because it is not UTF-8 text. Please convert it to UTF-8 (Unicode) first.`);
+    }
+  }
 
-    reader.onerror = () => {
-      alert(`Error reading file "${file.name}". Please ensure it is a valid text file.`);
-    };
-
-    // Explicitly read as UTF-8
-    reader.readAsText(file, 'UTF-8');
+  /** Size in bytes of the file as it would be saved */
+  getSavedSize() {
+    return new TextEncoder().encode(encodeText(this.editor.getText(), this.format)).length;
   }
 
   /**
    * Save / Download the current file as UTF-8 .txt
    */
   saveFile() {
-    const rawText = this.editor.getText();
+    const rawText = encodeText(this.editor.getText(), this.format);
 
     // Create Blob strictly as UTF-8 text/plain
     const blob = new Blob([rawText], { type: 'text/plain;charset=utf-8' });
@@ -148,7 +155,8 @@ export class FileManager {
     a.click();
     document.body.removeChild(a);
 
-    URL.revokeObjectURL(downloadUrl);
+    // Some browsers read the URL only after this handler returns
+    setTimeout(() => URL.revokeObjectURL(downloadUrl), 10000);
 
     this.setDirty(false);
     this._notify();
@@ -159,15 +167,18 @@ export class FileManager {
    */
   _setupDragAndDrop(target, overlay) {
     let dragCounter = 0;
+    const hasFiles = (e) => !!e.dataTransfer?.types.includes('Files');
 
     // A file dropped outside the editor must not make the browser leave the page
     ['dragover', 'drop'].forEach((type) => {
       window.addEventListener(type, (e) => {
-        if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+        if (hasFiles(e)) e.preventDefault();
       });
     });
 
+    // Dragging selected text is left to the browser
     const showOverlay = (e) => {
+      if (!hasFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
       dragCounter++;
@@ -175,6 +186,7 @@ export class FileManager {
     };
 
     const hideOverlay = (e) => {
+      if (!hasFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
       dragCounter--;
@@ -186,12 +198,14 @@ export class FileManager {
 
     target.addEventListener('dragenter', showOverlay);
     target.addEventListener('dragover', (e) => {
+      if (!hasFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
     });
     target.addEventListener('dragleave', hideOverlay);
 
     target.addEventListener('drop', (e) => {
+      if (!hasFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
       dragCounter = 0;
