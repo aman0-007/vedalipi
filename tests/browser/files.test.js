@@ -53,7 +53,11 @@ test('Ctrl+S saves under the name being typed, and the saved state persists', as
 test('Ctrl+O opens the file picker and Alt+N starts a new document', async () => {
   const page = await app.open();
   await page.focus(EDITOR);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')]);
+  // Listen before pressing: the browser needs a moment to start reporting the picker
+  const opened = page.waitForEvent('filechooser');
+  await page.evaluate(() => 0);
+  await page.keyboard.press('Control+o');
+  const chooser = await opened;
   await chooser.setFiles({ name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('वेदः') });
   await page.waitForFunction(() => window.__fileManager.currentFileName === 'x.txt');
   assert.equal(await value(page), 'वेदः');
