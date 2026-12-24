@@ -12,7 +12,7 @@ A free editor for Devanagari with Vedic accents. It runs in the browser, on phon
 [![JavaScript](https://img.shields.io/badge/JavaScript-no_framework-b86b27?logo=javascript&logoColor=white)](js)
 [![Works offline](https://img.shields.io/badge/PWA-works_offline-3f6244?logo=pwa&logoColor=white)](manifest.webmanifest)
 [![Unicode: Vedic Extensions](https://img.shields.io/badge/Unicode-Vedic_Extensions-756b5e)](js/data/vedic-svara.js)
-[![License: all rights reserved](https://img.shields.io/badge/license-all_rights_reserved-5b667a)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-5b667a)](LICENSE)
 
 [**Open the editor**](https://aman0-007.github.io/vedalipi/)
 
@@ -132,7 +132,18 @@ tests/                   Unit tests, and browser tests in tests/browser/
 Please [open an issue](https://github.com/aman0-007/vedalipi/issues/new/choose). Corrections to accents, mark names and
 sample texts are especially welcome; please name the edition you compared with.
 
+## Contributing
+
+Everyone is welcome to improve Vedalipi:
+
+1. Fork the repository and create a branch.
+2. Make your change. **Common changes** above says where things go.
+3. Run `npm test`, and add a test if you fixed a bug or added a feature.
+4. Open a pull request that says what changed and why. The tests run on it automatically.
+
+For a large change, please open an issue first so it can be discussed.
+
 ## Licence
 
-© 2026 aman0-007. All rights reserved. Use the app freely, and what you write with it is yours. You can read the code
-here, but not reuse it without permission. See [LICENSE](LICENSE). The fonts are under the SIL Open Font License.
+[MIT](LICENSE) © 2026 aman0-007. You can use, change and share the code, as long as you keep the copyright notice.
+The fonts in `fonts/` are under the SIL Open Font License, included beside them.
