@@ -11,6 +11,14 @@ const center = async (page, selector) => {
   return [box.x + box.width / 2, box.y + box.height / 2];
 };
 const setSetting = (page, name, val) => page.evaluate(([n, v]) => window.__settings.set(n, v), [name, val]);
+// The page hears about a new size slightly after setViewportSize returns
+const resizeWindow = async (page, size) => {
+  await page.evaluate(() => {
+    window.__resized = new Promise((done) => addEventListener('resize', () => requestAnimationFrame(done), { once: true }));
+  });
+  await page.setViewportSize(size);
+  await page.evaluate(() => window.__resized);
+};
 const panel = (page) => page.locator('#virtualKeyboard').boundingBox();
 
 test('an accented word is typed without changing page', async () => {
@@ -148,12 +156,12 @@ test('docks at the side and floats, staying inside the window', async () => {
   await page.mouse.up();
   const moved = await panel(page);
   assert.deepEqual([Math.round(moved.x - box.x), Math.round(moved.y - box.y)], [100, -100]);
-  await page.setViewportSize({ width: 900, height: 600 });
+  await resizeWindow(page, { width: 900, height: 600 });
   const shrunk = await panel(page);
   assert.ok(shrunk.x >= 0 && shrunk.x + shrunk.width <= 900 && shrunk.y >= 0);
 
   // Phones ignore the choice
-  await page.setViewportSize({ width: 400, height: 800 });
+  await resizeWindow(page, { width: 400, height: 800 });
   const phone = await panel(page);
   assert.deepEqual([phone.x, phone.width], [0, 400]);
 });
