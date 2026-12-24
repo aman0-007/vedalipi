@@ -134,14 +134,8 @@ sample texts are especially welcome; please name the edition you compared with.
 
 ## Contributing
 
-Everyone is welcome to improve Vedalipi:
-
-1. Fork the repository and create a branch.
-2. Make your change. **Common changes** above says where things go.
-3. Run `npm test`, and add a test if you fixed a bug or added a feature.
-4. Open a pull request that says what changed and why. The tests run on it automatically.
-
-For a large change, please open an issue first so it can be discussed.
+Everyone is welcome to improve Vedalipi. Fork it, make your change, run `npm test` and open a pull request.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the steps and a few things to keep in mind.
 
 ## Licence
 
