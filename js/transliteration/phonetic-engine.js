@@ -210,11 +210,13 @@ export const SANSKRIT_DICT = {
   'gaja': ['गजः', 'गज']
 };
 
-// 2. Algorithmic Phonetic Transliteration Rules
+// 2. Algorithmic Phonetic Transliteration Rules (longest key first)
 const CONSONANTS = [
-  ['ksh', 'क्ष'], ['shh', 'ष'], ['chh', 'छ'], ['dny', 'ज्ञ'], ['jny', 'ज्ञ'], ['shr', 'श्र'],
-  ['kh', 'ख'], ['gh', 'घ'], ['ng', 'ङ'], ['ch', 'च'], ['jh', 'झ'], ['ny', 'ञ'],
-  ['th', 'थ'], ['dh', 'ध'], ['ph', 'फ'], ['bh', 'भ'], ['sh', 'श'], ['tr', 'त्र'],
+  ['cchh', 'च्छ'], ['shth', 'ष्ठ'],
+  ['cch', 'च्छ'], ['sht', 'ष्ट'], ['shn', 'ष्ण'],
+  ['ksh', 'क्ष'], ['shh', 'ष'], ['chh', 'छ'], ['dny', 'ज्ञ'], ['jny', 'ज्ञ'],
+  ['kh', 'ख'], ['gh', 'घ'], ['ch', 'च'], ['jh', 'झ'],
+  ['th', 'थ'], ['dh', 'ध'], ['ph', 'फ'], ['bh', 'भ'], ['sh', 'श'],
   ['gy', 'ज्ञ'], ['jn', 'ज्ञ'],
   ['k', 'क'], ['g', 'ग'], ['c', 'च'], ['j', 'ज'],
   ['t', 'त'], ['d', 'द'], ['n', 'न'], ['p', 'प'], ['f', 'फ'], ['b', 'ब'], ['m', 'म'],
@@ -222,86 +224,93 @@ const CONSONANTS = [
   ['x', 'क्ष']
 ];
 
+// Capitals mark sounds that lowercase Latin letters cannot express
+const CAPITAL_CONSONANTS = [
+  ['Th', 'ठ'], ['Dh', 'ढ'], ['Sh', 'ष'],
+  ['T', 'ट'], ['D', 'ड'], ['N', 'ण'], ['S', 'ष'], ['L', 'ळ']
+];
+
 const VOWELS = [
   ['aa', 'आ', 'ा'], ['ee', 'ई', 'ी'], ['ii', 'ई', 'ी'], ['oo', 'ऊ', 'ू'], ['uu', 'ऊ', 'ू'],
-  ['ri', 'ऋ', 'ृ'], ['ai', 'ऐ', 'ै'], ['au', 'औ', 'ौ'], ['ou', 'औ', 'ौ'],
+  ['ai', 'ऐ', 'ै'], ['au', 'औ', 'ौ'], ['ou', 'औ', 'ौ'],
   ['a', 'अ', ''], ['i', 'इ', 'ि'], ['u', 'उ', 'ु'], ['e', 'ए', 'े'], ['o', 'ओ', 'ो']
 ];
+
+const VOCALIC_R = ['ri', 'ऋ', 'ृ'];
+
+const CAPITAL_VOWELS = [
+  ['Ri', 'ऋ', 'ृ'], ['R', 'ऋ', 'ृ'], ['A', 'आ', 'ा'], ['I', 'ई', 'ी'], ['U', 'ऊ', 'ू']
+];
+
+const CAPITAL_SIGNS = [['M', 'ं'], ['H', 'ः']];
 
 const VIRAMA = '्';
 
 /**
- * Transliterate arbitrary Latin/Hinglish string to Devanagari
+ * Transliterate arbitrary Latin/Hinglish string to Devanagari.
+ *
+ * Plain `ri` is ambiguous: it is read as ऋ at the start of a word (rishi) and as
+ * रि elsewhere (hari, priya). `alternateRi` gives the other reading where one
+ * exists: रि at the start and ृ after a consonant (kripa).
+ *
  * @param {string} input 
+ * @param {{ alternateRi?: boolean }} [options]
  * @returns {string}
  */
-export function transliterateLatinToDevanagari(input) {
+export function transliterateLatinToDevanagari(input, { alternateRi = false } = {}) {
   if (!input) return '';
-  let s = input.toLowerCase().trim();
+  const s = input.trim();
 
   // Special symbols
-  if (s === 'om' || s === 'aum') return 'ॐ';
+  if (/^(om|aum)$/i.test(s)) return 'ॐ';
 
   let res = '';
   let i = 0;
   let prevWasConsonant = false;
 
   while (i < s.length) {
-    if (!/[a-z]/.test(s[i])) {
-      res += s[i];
+    // A capital with no meaning of its own reads as its lowercase letter
+    const rest = s.slice(i);
+    const lowerRest = rest[0].toLowerCase() + rest.slice(1);
+    const find = (table, text) => table.find(([key]) => text.startsWith(key));
+
+    const atWordStart = i === 0 || !/[a-z]/i.test(s[i - 1]);
+    const riIsVocalic = /^ri(?![aeiou])/.test(lowerRest)
+      && (atWordStart ? !alternateRi : alternateRi && prevWasConsonant);
+
+    const vowel = find(CAPITAL_VOWELS, rest)
+      || (riIsVocalic && VOCALIC_R)
+      || find(VOWELS, lowerRest);
+    if (vowel) {
+      const [key, initial, matra] = vowel;
+      // After a consonant drop its virama and attach the matra
+      res = prevWasConsonant ? res.slice(0, -1) + matra : res + initial;
       prevWasConsonant = false;
-      i++;
+      i += key.length;
       continue;
     }
 
-    // Check special Vedic / Sanskrit combinations
-    // 'shn' -> ष्ण (e.g. krishna)
-    if (s.startsWith('shn', i)) {
-      if (prevWasConsonant && res.endsWith(VIRAMA)) {
-        res += 'ष्ण' + VIRAMA;
-      } else {
-        res += 'ष्ण' + VIRAMA;
-      }
-      prevWasConsonant = true;
-      i += 3;
-      continue;
-    }
-
-    // 'mm' -> म्म, 'tt' -> त्त, 'dd' -> द्द, etc.
-    // Check vowels first
-    let matchedVowel = null;
-    for (const [key, initial, matra] of VOWELS) {
-      if (s.startsWith(key, i)) {
-        matchedVowel = { key, initial, matra };
-        break;
-      }
-    }
-
-    if (matchedVowel) {
-      if (prevWasConsonant && res.endsWith(VIRAMA)) {
-        // Drop virama and attach matra
-        res = res.slice(0, -1) + matchedVowel.matra;
-      } else {
-        res += matchedVowel.initial;
-      }
+    const sign = find(CAPITAL_SIGNS, rest);
+    if (sign && !atWordStart) {
+      res += sign[1];
       prevWasConsonant = false;
-      i += matchedVowel.key.length;
+      i += 1;
       continue;
     }
 
-    // Check consonants
-    let matchedConsonant = null;
-    for (const [key, char] of CONSONANTS) {
-      if (s.startsWith(key, i)) {
-        matchedConsonant = { key, char };
-        break;
+    const consonant = find(CAPITAL_CONSONANTS, rest) || find(CONSONANTS, lowerRest);
+    if (consonant) {
+      let [key, char] = consonant;
+      if (key === 'n') {
+        // The nasal takes the place of articulation of the following stop
+        const next = rest.slice(1);
+        if (/^[kgx]/.test(next)) char = 'ङ';
+        else if (/^[cj]/.test(next)) char = 'ञ';
+        else if (/^[TD]/.test(next)) char = 'ण';
       }
-    }
-
-    if (matchedConsonant) {
-      res += matchedConsonant.char + VIRAMA;
+      res += char + VIRAMA;
       prevWasConsonant = true;
-      i += matchedConsonant.key.length;
+      i += key.length;
       continue;
     }
 
@@ -315,68 +324,58 @@ export function transliterateLatinToDevanagari(input) {
 }
 
 /**
- * Generate suggestions for the currently typed Latin word
+ * Generate suggestions for the currently typed Latin word. The first one is what
+ * Space inserts, so literal readings come before guesses at a longer word.
  * @param {string} rawWord 
  * @param {number} maxCount 
  * @returns {Array<string>}
  */
 export function getSanskritSuggestions(rawWord, maxCount = 5) {
   if (!rawWord || rawWord.trim().length === 0) return [];
-  const clean = rawWord.toLowerCase().trim();
+  const word = rawWord.trim();
+  const clean = word.toLowerCase();
 
-  const candidates = [];
-  const seen = new Set();
+  const candidates = new Set();
+  const literalForms = (text) => [
+    transliterateLatinToDevanagari(text),
+    transliterateLatinToDevanagari(text, { alternateRi: true })
+  ].map((form) => (form.endsWith(VIRAMA) ? form.slice(0, -1) : form));
 
-  const addCandidate = (val) => {
-    if (!val) return;
-    const trimmed = val.trim();
-    if (trimmed && !seen.has(trimmed)) {
-      seen.add(trimmed);
-      candidates.push(trimmed);
-    }
-  };
+  // Capitals inside a word (paTha) are deliberate; a leading one may just be
+  // sentence case, and all capitals just caps lock
+  const hasCapitals = word !== clean;
+  const isDeliberate = /[A-Z]/.test(word.slice(1)) && word !== word.toUpperCase();
 
-  // 1. Exact match from Sanskrit Dictionary
-  if (SANSKRIT_DICT[clean]) {
-    for (const item of SANSKRIT_DICT[clean]) {
-      addCandidate(item);
-    }
+  // 1. Exact spelling requested through capitals
+  if (isDeliberate) literalForms(word).forEach((form) => candidates.add(form));
+
+  // 2. Exact match from Sanskrit Dictionary
+  if (Object.hasOwn(SANSKRIT_DICT, clean)) {
+    SANSKRIT_DICT[clean].forEach((item) => candidates.add(item));
   }
 
-  // 2. Check stem matches (e.g. typing 'shant' matching 'shanti', 'dharm' matching 'dharma')
+  // 3. Literal transliteration
+  literalForms(clean).forEach((form) => candidates.add(form));
+  if (hasCapitals) literalForms(word).forEach((form) => candidates.add(form));
+
+  // 4. Longer dictionary words (e.g. 'shant' -> 'shanti')
   if (clean.length >= 3) {
-    for (const [key, items] of Object.entries(SANSKRIT_DICT)) {
-      if (key !== clean && key.startsWith(clean)) {
-        addCandidate(items[0]);
-        if (candidates.length >= maxCount) break;
-      }
-    }
+    Object.entries(SANSKRIT_DICT)
+      .filter(([key]) => key !== clean && key.startsWith(clean))
+      .slice(0, 2)
+      .forEach(([, items]) => candidates.add(items[0]));
   }
 
-  // 3. Algorithmic transliteration
-  const algorithmicBase = transliterateLatinToDevanagari(clean);
-  if (algorithmicBase) {
-    // If ending with halanta (e.g. रम् or धर्म्), also create non-halanta (राम / धर्म)
-    if (algorithmicBase.endsWith(VIRAMA)) {
-      const stem = algorithmicBase.slice(0, -1);
-      addCandidate(stem);
-      // Add visarga option for masculine nouns
-      addCandidate(stem + 'ः');
-      // Add anusvara option for neuter nouns
-      addCandidate(stem + 'म्');
-      addCandidate(algorithmicBase); // pure halanta
-    } else {
-      addCandidate(algorithmicBase);
-      // If ends in 'a' sound, add visarga
-      if (clean.endsWith('a')) {
-        addCandidate(algorithmicBase + 'ः');
-        addCandidate(algorithmicBase + 'म्');
-      }
-    }
+  // 5. Common endings: visarga, -m and bare consonant
+  const base = transliterateLatinToDevanagari(isDeliberate ? word : clean);
+  if (base.endsWith(VIRAMA)) {
+    const stem = base.slice(0, -1);
+    [stem + 'ः', stem + 'म्', base].forEach((form) => candidates.add(form));
+  } else if (clean.endsWith('a')) {
+    [base + 'ः', base + 'म्'].forEach((form) => candidates.add(form));
   }
 
-  // 4. Always offer the raw English input as the last choice
-  addCandidate(rawWord);
-
-  return candidates.slice(0, maxCount);
+  // 6. Always offer the raw English input as the last choice
+  candidates.delete(word);
+  return [...candidates].slice(0, maxCount - 1).concat(word);
 }

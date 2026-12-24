@@ -23,26 +23,36 @@ export class VirtualKeyboard {
 
   _init() {
     this.render();
+    this._syncInputMode();
   }
 
   toggle() {
-    this.isVisible = !this.isVisible;
     if (this.isVisible) {
-      this.container.classList.remove('hidden');
+      this.hide();
     } else {
-      this.container.classList.add('hidden');
+      this.show();
     }
     return this.isVisible;
+  }
+
+  /**
+   * On touch devices only one keyboard should show: the system keyboard is
+   * suppressed while this one is open and available again once it is hidden.
+   */
+  _syncInputMode() {
+    this.editor.textarea.setAttribute('inputmode', this.isVisible ? 'none' : 'text');
   }
 
   show() {
     this.isVisible = true;
     this.container.classList.remove('hidden');
+    this._syncInputMode();
   }
 
   hide() {
     this.isVisible = false;
     this.container.classList.add('hidden');
+    this._syncInputMode();
   }
 
   setCategory(category) {

@@ -8,7 +8,8 @@ import { FileManager } from './files/file-manager.js';
 import { VirtualKeyboard } from './keyboard/keyboard.js';
 import { Toolbar } from './ui/toolbar.js';
 import { PhoneticSuggester } from './transliteration/suggestion-popup.js';
-import { getCaretCoordinates } from './transliteration/caret-position.js';
+import { DraftStore, startAutosave } from './files/draft-store.js';
+import { bindFileShortcuts } from './ui/shortcuts.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -43,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     requestAnimationFrame(() => {
       const position = textarea.selectionStart ?? textarea.value.length;
-      const caret = getCaretCoordinates(textarea, position);
+      const caret = editor.getCaretCoordinates(position);
       const wrapperRect = textarea.closest('.textarea-wrapper')?.getBoundingClientRect();
 
       if (!wrapperRect) {
@@ -60,36 +61,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // 1. Initialize Editor
   const isMobile = window.innerWidth <= 768;
   const defaultFontSize = isMobile ? 18 : 26;
-  textarea.setAttribute('inputmode', 'none');
 
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
     textarea.style.caretColor = 'transparent';
-
-    textarea.addEventListener('pointerdown', () => {
-      const position = textarea.selectionStart ?? textarea.value.length;
-      textarea.focus({ preventScroll: true });
-      setTimeout(() => {
-        textarea.setSelectionRange(position, position);
-        updateMobileCaret();
-      }, 0);
-    });
 
     textarea.addEventListener('focus', updateMobileCaret);
     textarea.addEventListener('click', updateMobileCaret);
     textarea.addEventListener('keyup', updateMobileCaret);
     textarea.addEventListener('select', updateMobileCaret);
     textarea.addEventListener('scroll', updateMobileCaret);
-    textarea.addEventListener('keydown', (event) => {
-      if (isMobile) {
-        event.preventDefault();
-      }
-    });
-
-    textarea.addEventListener('beforeinput', (event) => {
-      if (isMobile) {
-        event.preventDefault();
-      }
-    });
   }
 
   const editor = new SanskritEditor(textarea, lineGutter, {
@@ -97,6 +77,9 @@ document.addEventListener('DOMContentLoaded', () => {
     minFontSize: 18,
     maxFontSize: 36
   });
+
+  // Also covers programmatic changes: undo, redo and virtual keys
+  editor.onCursorChange(updateMobileCaret);
 
   // 2. Initialize File Manager
   const fileManager = new FileManager(editor, {
@@ -134,17 +117,23 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   const toolbar = new Toolbar(editor, fileManager, keyboard, domElements, phoneticSuggester);
+  bindFileShortcuts(fileManager, domElements.filenameInput);
 
-  // 6. Load initial Vedic Sanskrit text (Śrī Sūkta test verse requested by user)
+  // 6. Restore the autosaved draft, or load the initial Śrī Sūkta verse
   const initialVedicVerse = `ॐ हिर॑ण्यवर्णां॒ हरि॑णीं सु॒वर्ण॑रज॒तस्र॑जाम् ।
 च॒न्द्रां हि॒रण्म॑यीं ल॒क्ष्मीं जात॑वेदो म॒ आव॑ह ॥ १ ॥
 
 तां म॒ आव॑ह॒ जात॑वेदो ल॒क्ष्मीमन॑पगा॒मिनी॑म् ।
 यस्यां॒ हिर॑ण्यं वि॒न्देयं॒ गामश्वं॒ पुरु॑षान॒हम् ॥ २ ॥`;
 
-  editor.setText(initialVedicVerse, true);
-  fileManager.setFileName('sri_suktam.txt');
-  fileManager.setDirty(false);
+  const draftStore = new DraftStore();
+  const draft = draftStore.load();
+  if (draft) {
+    fileManager.restoreDocument(draft);
+  } else {
+    fileManager.restoreDocument({ text: initialVedicVerse, fileName: 'sri_suktam.txt', isDirty: false });
+  }
+  startAutosave(editor, fileManager, draftStore);
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

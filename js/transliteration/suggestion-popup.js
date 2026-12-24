@@ -5,7 +5,6 @@
  */
 
 import { getSanskritSuggestions } from './phonetic-engine.js';
-import { getCaretCoordinates } from './caret-position.js';
 
 export class PhoneticSuggester {
   /**
@@ -35,13 +34,14 @@ export class PhoneticSuggester {
 
   _init() {
     // 1. Keydown event interception (capture phase to handle Space, Enter, Arrows, Numbers before native behavior)
-    this.textarea.addEventListener('keydown', (e) => this._handleKeyDown(e));
+    this.textarea.addEventListener('keydown', (e) => this._handleKeyDown(e), true);
 
     // 2. Input event to detect typed Latin words and show suggestions
+    this.textarea.addEventListener('beforeinput', (e) => this._handleBeforeInput(e));
     this.textarea.addEventListener('input', () => this._handleInput());
 
-    // 3. Dismiss or reposition on click, selection change, or scroll
-    this.textarea.addEventListener('click', () => this._checkCaretWord());
+    // 3. Dismiss when the caret leaves the word (click, arrows, undo), reposition on scroll
+    this.editor.onCursorChange(() => this._checkCaretWord());
     this.textarea.addEventListener('scroll', () => {
       if (this.visible) this._updatePopupPosition();
     });
@@ -107,8 +107,34 @@ export class PhoneticSuggester {
     return { word, start, end: pos };
   }
 
+  /**
+   * Phone keyboards do not report Space as a usable keydown, so note here that a
+   * space is being typed after an offered word and accept it once it is inserted.
+   */
+  _handleBeforeInput(e) {
+    this.spaceCommit = null;
+    if (!this.enabled || !this.visible || !this._isCaretOnOfferedWord()) return;
+    if (e.data === ' ' || e.data === `${this.currentWord} `) {
+      this.spaceCommit = {
+        chosen: this.suggestions[this.selectedIndex],
+        typed: `${this.currentWord} `,
+        start: this.wordRange.start
+      };
+    }
+  }
+
   _handleInput() {
     if (!this.enabled) return;
+
+    const commit = this.spaceCommit;
+    this.spaceCommit = null;
+    if (commit) {
+      const end = commit.start + commit.typed.length;
+      if (this.textarea.selectionStart === end && this.textarea.value.substring(commit.start, end) === commit.typed) {
+        this._replaceRange(commit.start, end, `${commit.chosen} `);
+        return;
+      }
+    }
 
     const extracted = this._extractCurrentWord();
     if (!extracted || extracted.word.length === 0) {
@@ -130,16 +156,28 @@ export class PhoneticSuggester {
     this.show();
   }
 
-  _checkCaretWord() {
-    if (!this.enabled || !this.visible) return;
+  /** True while the caret is still at the end of the word the popup was opened for */
+  _isCaretOnOfferedWord() {
     const extracted = this._extractCurrentWord();
-    if (!extracted) {
+    return !!extracted
+      && extracted.word === this.currentWord
+      && extracted.start === this.wordRange.start;
+  }
+
+  _checkCaretWord() {
+    if (this.visible && !this._isCaretOnOfferedWord()) {
       this.hide();
     }
   }
 
   _handleKeyDown(e) {
     if (!this.enabled || !this.visible || this.suggestions.length === 0) {
+      return;
+    }
+
+    // The caret may have moved since the popup opened
+    if (!this._isCaretOnOfferedWord()) {
+      this.hide();
       return;
     }
 
@@ -198,13 +236,18 @@ export class PhoneticSuggester {
    */
   acceptSuggestion(index, appendSpace = false) {
     if (index < 0 || index >= this.suggestions.length) return;
-    const chosen = this.suggestions[index];
+    if (!this._isCaretOnOfferedWord()) {
+      this.hide();
+      return;
+    }
+    const insertion = this.suggestions[index] + (appendSpace ? ' ' : '');
+    this._replaceRange(this.wordRange.start, this.wordRange.end, insertion);
+  }
 
+  _replaceRange(start, end, insertion) {
     const fullText = this.textarea.value;
-    const before = fullText.substring(0, this.wordRange.start);
-    const after = fullText.substring(this.wordRange.end);
-
-    const insertion = chosen + (appendSpace ? ' ' : '');
+    const before = fullText.substring(0, start);
+    const after = fullText.substring(end);
     const newText = before + insertion + after;
     const newCursor = before.length + insertion.length;
 
@@ -289,7 +332,7 @@ export class PhoneticSuggester {
     if (!this.visible) return;
 
     try {
-      const coords = getCaretCoordinates(this.textarea, this.textarea.selectionStart);
+      const coords = this.editor.getCaretCoordinates();
       const popupRect = this.popup.getBoundingClientRect();
       const popupWidth = popupRect.width || 280;
       const popupHeight = popupRect.height || 120;

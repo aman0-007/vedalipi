@@ -59,105 +59,105 @@ export const VEDIC_SVARA_MARKS = [
   {
     char: '\u1CD1',
     display: '◌᳑',
-    name: 'शृङ्गम् (Śṛṅgam)',
+    name: 'शर (Śara)',
     code: 'U+1CD1',
-    description: 'Vedic Tone Shringam',
+    description: 'Vedic Tone Shara',
     isCombining: true
   },
   {
     char: '\u1CD2',
     display: '◌᳒',
-    name: 'प्रेकङ्क (Prekaṅka)',
+    name: 'प्रेङ्ख (Preṅkha)',
     code: 'U+1CD2',
-    description: 'Vedic Tone Prekanka',
+    description: 'Vedic Tone Prenkha',
     isCombining: true
   },
   {
     char: '\u1CD3',
-    display: '◌᳓',
+    display: '᳓',
     name: 'निःश्वास (Niḥśvāsa)',
     code: 'U+1CD3',
-    description: 'Vedic Tone Nihshvasa',
-    isCombining: true
+    description: 'Vedic Sign Nihshvasa',
+    isCombining: false
   },
   {
     char: '\u1CD4',
     display: '◌᳔',
     name: 'यजुर्वेदीय मध्यरेखा स्वरित',
     code: 'U+1CD4',
-    description: 'Vedic Tone Yajurvedic Midline Svarita',
+    description: 'Vedic Sign Yajurvedic Midline Svarita',
     isCombining: true
   },
   {
     char: '\u1CD5',
     display: '◌᳕',
-    name: 'अथर्ववेद स्वरित',
+    name: 'Yajurvedic Aggravated Independent Svarita',
     code: 'U+1CD5',
-    description: 'Vedic Tone Atharvavedic Independent Svarita',
+    description: 'Vedic Tone Yajurvedic Aggravated Independent Svarita',
     isCombining: true
   },
   {
     char: '\u1CD6',
     display: '◌᳖',
-    name: 'काठक स्वरित',
+    name: 'Yajurvedic Independent Svarita',
     code: 'U+1CD6',
-    description: 'Vedic Tone Kathaka Independent Svarita',
+    description: 'Vedic Tone Yajurvedic Independent Svarita',
     isCombining: true
   },
   {
     char: '\u1CD8',
     display: '◌᳘',
-    name: 'कम्प / बिन्दु (Vedic Dot Below)',
+    name: 'अधश्चन्द्र (Candra Below)',
     code: 'U+1CD8',
-    description: 'अधोबिन्दु (Vedic Tone Ring/Dot Below)',
+    description: 'Vedic Tone Candra Below',
     isCombining: true
   },
   {
     char: '\u1CD9',
     display: '◌᳙',
-    name: 'वलय (Vedic Ring Below)',
+    name: 'Kathaka Independent Svarita (Schroeder)',
     code: 'U+1CD9',
-    description: 'अधोवलय (Vedic Tone Ring Below)',
+    description: 'Vedic Tone Yajurvedic Kathaka Independent Svarita Schroeder',
     isCombining: true
   },
   {
     char: '\u1CDD',
     display: '◌᳝',
-    name: 'तैत्तिरीय दीर्घ स्वरित',
+    name: 'अधोबिन्दु (Dot Below)',
     code: 'U+1CDD',
-    description: 'Taittiriya Dirgha Svarita',
+    description: 'Vedic Tone Dot Below',
     isCombining: true
   },
   {
     char: '\u1CDE',
     display: '◌᳞',
-    name: 'तैत्तिरीय स्वरित',
+    name: 'Two Dots Below',
     code: 'U+1CDE',
-    description: 'Taittiriya Svarita',
+    description: 'Vedic Tone Two Dots Below',
     isCombining: true
   },
   {
     char: '\u1CDF',
     display: '◌᳟',
-    name: 'तैत्तिरीय अनुदात्त',
+    name: 'Three Dots Below',
     code: 'U+1CDF',
-    description: 'Taittiriya Anudatta',
+    description: 'Vedic Tone Three Dots Below',
     isCombining: true
   },
   {
     char: '\u1CE0',
     display: '◌᳠',
-    name: 'अधश्चन्द्र (Candra Below)',
+    name: 'Rigvedic Kashmiri Independent Svarita',
     code: 'U+1CE0',
-    description: 'Vedic Tone Candra Below',
+    description: 'Vedic Tone Rigvedic Kashmiri Independent Svarita',
     isCombining: true
   },
   {
     char: '\u1CDC',
     display: '◌᳜',
-    name: 'काश्मीरी स्वरित',
+    name: 'काठक अनुदात्त (Kathaka Anudatta)',
     code: 'U+1CDC',
-    description: 'Rigvedic Kashmiri Independent Svarita',
+    description: 'Vedic Tone Kathaka Anudatta',
     isCombining: true
   },
   {
@@ -194,11 +194,11 @@ export const VEDIC_SVARA_MARKS = [
   },
   {
     char: '\u1CEA',
-    display: '◌ᳪ',
-    name: 'अतिक्रम (Atikrama)',
+    display: 'ᳪ',
+    name: 'Anusvara Bahirgomukha',
     code: 'U+1CEA',
-    description: 'Vedic Sign Atikrama',
-    isCombining: true
+    description: 'Vedic Sign Anusvara Bahirgomukha',
+    isCombining: false
   },
   {
     char: '३',

@@ -63,6 +63,16 @@ export class FileManager {
   }
 
   /**
+   * Replace the whole document state (used for the initial text and drafts)
+   */
+  restoreDocument({ text, fileName, isDirty }) {
+    this.editor.setText(text, true);
+    this.currentFileName = fileName;
+    this.isDirty = isDirty;
+    this._notify();
+  }
+
+  /**
    * Create a new document
    * @param {boolean} force bypass unsaved warning
    */
@@ -149,6 +159,13 @@ export class FileManager {
    */
   _setupDragAndDrop(target, overlay) {
     let dragCounter = 0;
+
+    // A file dropped outside the editor must not make the browser leave the page
+    ['dragover', 'drop'].forEach((type) => {
+      window.addEventListener(type, (e) => {
+        if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+      });
+    });
 
     const showOverlay = (e) => {
       e.preventDefault();

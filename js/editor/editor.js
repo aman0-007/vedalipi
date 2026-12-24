@@ -5,6 +5,7 @@
  */
 
 import { insertAtCursor, getCursorContext, getSelectionRange, setSelectionRange } from './selection.js';
+import { getCaretCoordinates } from '../transliteration/caret-position.js';
 
 export class SanskritEditor {
   /**
@@ -34,6 +35,12 @@ export class SanskritEditor {
     this.historyDebounceTimer = null;
     this.isHistoryAction = false;
 
+    // Line number gutter state
+    this._rowHeights = [];
+    this._heightCache = new Map();
+    this._layoutKey = '';
+    this._activeRow = null;
+
     // Listeners
     this.changeListeners = new Set();
     this.cursorListeners = new Set();
@@ -59,6 +66,12 @@ export class SanskritEditor {
       ro.observe(this.textarea);
     }
 
+    // Text widths change once the web fonts arrive
+    document.fonts?.addEventListener?.('loadingdone', () => {
+      this._layoutKey = '';
+      this.updateLineNumbers();
+    });
+
     // Input events
     this.textarea.addEventListener('input', () => {
       this.updateLineNumbers();
@@ -79,6 +92,8 @@ export class SanskritEditor {
 
     // Native key handling
     this.textarea.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented) return; // already handled, e.g. by the suggestion popup
+
       // Support Tab key indentation cleanly
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -87,6 +102,7 @@ export class SanskritEditor {
       }
       // Handle Ctrl+Z / Ctrl+Y to ensure virtual keyboard insertions are also in undo stack
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        this._flushHistorySnapshot();
         if (this.canUndo()) {
           e.preventDefault();
           this.undo();
@@ -95,6 +111,7 @@ export class SanskritEditor {
         ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') ||
         ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z')
       ) {
+        this._flushHistorySnapshot();
         if (this.canRedo()) {
           e.preventDefault();
           this.redo();
@@ -119,6 +136,7 @@ export class SanskritEditor {
    * @param {boolean} resetHistory 
    */
   setText(text, resetHistory = true) {
+    this._cancelHistorySnapshot();
     this.textarea.value = text;
     this.updateLineNumbers();
 
@@ -144,71 +162,113 @@ export class SanskritEditor {
   }
 
   /**
-   * Line numbers gutter update with exact pixel height and baseline synchronization
+   * Line numbers gutter update with exact pixel height and baseline synchronization.
+   * Only lines not seen before are measured and only changed rows are touched, so
+   * typing stays fast in long documents.
    */
   updateLineNumbers() {
     if (!this.gutter) return;
-    const text = this.textarea.value;
-    const lines = text.split(/\r\n|\r|\n/);
-    const lineCount = lines.length || 1;
-    const lineHeight = this.lineHeight;
-    const baselineOffset = this.baselineOffset;
+    const lines = this.textarea.value.split('\n');
+    const heights = this._getLineHeights(lines);
+    const rows = this.gutter.children;
 
-    // Apply CSS variables to gutter
-    this.gutter.style.setProperty('--line-height', `${lineHeight}px`);
-    this.gutter.style.setProperty('--baseline-offset', `${baselineOffset}px`);
+    while (rows.length > lines.length) this.gutter.lastElementChild.remove();
 
-    // Determine if any line is long enough to wrap
-    const textareaWidth = this.textarea.clientWidth;
-    const cs = window.getComputedStyle(this.textarea);
-    const pl = parseFloat(cs.paddingLeft) || 24;
-    const pr = parseFloat(cs.paddingRight) || 24;
-    const contentWidth = Math.max(50, textareaWidth - pl - pr);
-
-    // Approximate character threshold for wrap detection
-    const approxCharsPerLine = contentWidth / (this.fontSize * 0.55);
-    let needsMeasurement = false;
-    for (let i = 0; i < lineCount; i++) {
-      if (lines[i].length > approxCharsPerLine) {
-        needsMeasurement = true;
-        break;
+    const added = document.createDocumentFragment();
+    for (let i = 0; i < lines.length; i++) {
+      if (i < this._rowHeights.length && i < rows.length) {
+        if (this._rowHeights[i] !== heights[i]) rows[i].style.height = `${heights[i]}px`;
+        continue;
       }
+      if (i < rows.length) rows[i].remove(); // static placeholder row from the page
+      const row = document.createElement('div');
+      row.className = 'line-number';
+      row.style.height = `${heights[i]}px`;
+      const label = document.createElement('span');
+      label.className = 'line-number-text';
+      label.textContent = String(i + 1);
+      row.appendChild(label);
+      added.appendChild(row);
     }
+    if (added.firstChild) this.gutter.appendChild(added);
+    this._rowHeights = heights;
 
-    let html = '';
-    if (needsMeasurement && contentWidth > 80) {
-      const mirror = this._getOrCreateMirror();
-      mirror.style.width = `${contentWidth}px`;
-      mirror.style.fontSize = `${this.fontSize}px`;
-      mirror.style.fontFamily = cs.fontFamily;
-      mirror.style.lineHeight = `${lineHeight}px`;
-      mirror.style.letterSpacing = cs.letterSpacing;
-      mirror.style.whiteSpace = 'pre-wrap';
-      mirror.style.wordBreak = 'break-word';
-
-      let mirrorHtml = '';
-      for (let i = 0; i < lineCount; i++) {
-        const line = lines[i];
-        const safeLine = line.length === 0 ? '&nbsp;' : this._escapeHtml(line);
-        mirrorHtml += `<div class="mirror-line" style="margin:0;padding:0;box-sizing:border-box;line-height:${lineHeight}px;">${safeLine}</div>`;
-      }
-      mirror.innerHTML = mirrorHtml;
-
-      const mirrorDivs = mirror.children;
-      for (let i = 0; i < lineCount; i++) {
-        const measuredH = mirrorDivs[i] ? mirrorDivs[i].offsetHeight : lineHeight;
-        const h = Math.max(lineHeight, measuredH);
-        html += `<div class="line-number" style="height:${h}px;"><span class="line-number-text" style="line-height:${lineHeight}px;">${i + 1}</span></div>`;
-      }
-    } else {
-      for (let i = 1; i <= lineCount; i++) {
-        html += `<div class="line-number" style="height:${lineHeight}px;"><span class="line-number-text" style="line-height:${lineHeight}px;">${i}</span></div>`;
-      }
-    }
-
-    this.gutter.innerHTML = html;
     this._syncScroll();
     this._highlightActiveLine();
+  }
+
+  /**
+   * Rendered height of every line, measuring only those that may wrap
+   * @param {string[]} lines
+   * @returns {number[]}
+   */
+  _getLineHeights(lines) {
+    const cs = window.getComputedStyle(this.textarea);
+    const contentWidth = Math.max(
+      50,
+      this.textarea.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)
+    );
+
+    // Cached heights are only valid for one layout
+    const layoutKey = [contentWidth, this.fontSize, this.lineHeight, cs.fontFamily, cs.letterSpacing].join('|');
+    if (layoutKey !== this._layoutKey || this._heightCache.size > lines.length * 2 + 1000) {
+      this._layoutKey = layoutKey;
+      this._heightCache.clear();
+    }
+
+    // Upper bound on glyph width, so a line that could wrap is never skipped
+    const maxCharWidth = this.fontSize * 1.4;
+    const mayWrap = (line) => line.includes('\t') || line.length * maxCharWidth > contentWidth;
+    const unmeasured = new Set();
+    for (const line of lines) {
+      if (mayWrap(line) && !this._heightCache.has(line)) unmeasured.add(line);
+    }
+
+    if (unmeasured.size > 0) {
+      const mirror = this._getOrCreateMirror();
+      Object.assign(mirror.style, {
+        width: `${contentWidth}px`,
+        fontSize: `${this.fontSize}px`,
+        fontFamily: cs.fontFamily,
+        fontWeight: cs.fontWeight,
+        fontFeatureSettings: cs.fontFeatureSettings,
+        textRendering: cs.textRendering,
+        lineHeight: `${this.lineHeight}px`,
+        letterSpacing: cs.letterSpacing,
+        tabSize: cs.tabSize,
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word'
+      });
+
+      const fragment = document.createDocumentFragment();
+      for (const line of unmeasured) {
+        const div = document.createElement('div');
+        div.textContent = line;
+        fragment.appendChild(div);
+      }
+      mirror.replaceChildren(fragment);
+
+      let i = 0;
+      for (const line of unmeasured) {
+        this._heightCache.set(line, Math.max(this.lineHeight, mirror.children[i++].offsetHeight));
+      }
+      mirror.replaceChildren();
+    }
+
+    return lines.map((line) => this._heightCache.get(line) ?? this.lineHeight);
+  }
+
+  /**
+   * Screen position of the caret, laying out only the line it is on
+   * @param {number} position
+   */
+  getCaretCoordinates(position = this.textarea.selectionStart) {
+    const before = this.textarea.value.substring(0, position);
+    const start = before.lastIndexOf('\n') + 1;
+    const lineIndex = before.split('\n').length - 1;
+    let top = 0;
+    for (let i = 0; i < lineIndex; i++) top += this._rowHeights[i] ?? this.lineHeight;
+    return getCaretCoordinates(this.textarea, position, { start, top });
   }
 
   _getOrCreateMirror() {
@@ -226,27 +286,14 @@ export class SanskritEditor {
     return this._mirror;
   }
 
-  _escapeHtml(str) {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
-  }
-
   _highlightActiveLine() {
     if (!this.gutter) return;
     const textBeforeCursor = this.textarea.value.substring(0, this.textarea.selectionStart);
-    const activeIndex = textBeforeCursor.split(/\r\n|\r|\n/).length - 1;
-    const items = this.gutter.children;
-    for (let i = 0; i < items.length; i++) {
-      if (i === activeIndex) {
-        items[i].classList.add('active');
-      } else {
-        items[i].classList.remove('active');
-      }
-    }
+    const active = this.gutter.children[textBeforeCursor.split('\n').length - 1];
+    if (active === this._activeRow) return;
+    this._activeRow?.classList.remove('active');
+    active?.classList.add('active');
+    this._activeRow = active;
   }
 
   _syncScroll() {
@@ -258,10 +305,23 @@ export class SanskritEditor {
    * History Management (Undo / Redo)
    */
   _queueHistorySnapshot() {
-    clearTimeout(this.historyDebounceTimer);
+    this._cancelHistorySnapshot();
     this.historyDebounceTimer = setTimeout(() => {
+      this.historyDebounceTimer = null;
       this._saveHistorySnapshot();
     }, 250);
+  }
+
+  _cancelHistorySnapshot() {
+    clearTimeout(this.historyDebounceTimer);
+    this.historyDebounceTimer = null;
+  }
+
+  /** Record typing that is still waiting for the debounce, so undo cannot lose it */
+  _flushHistorySnapshot() {
+    if (this.historyDebounceTimer === null) return;
+    this._cancelHistorySnapshot();
+    this._saveHistorySnapshot();
   }
 
   _saveHistorySnapshot(immediate = false) {
@@ -298,6 +358,7 @@ export class SanskritEditor {
   }
 
   undo() {
+    this._flushHistorySnapshot();
     if (!this.canUndo()) return;
     this.historyIndex--;
     const state = this.history[this.historyIndex];
@@ -314,6 +375,7 @@ export class SanskritEditor {
   }
 
   redo() {
+    this._flushHistorySnapshot();
     if (!this.canRedo()) return;
     this.historyIndex++;
     const state = this.history[this.historyIndex];

@@ -23,7 +23,7 @@ A web-based text editor for Sanskrit and Vedic literature, crafted with a **mode
 | `Ctrl + M` / `⌘ + M` | Toggle Phonetic Sanskrit Transliteration |
 | `Ctrl + S` / `⌘ + S` | Save file as UTF-8 `.txt` |
 | `Ctrl + O` / `⌘ + O` | Open local text file |
-| `Ctrl + N` / `⌘ + N` | Create new document |
+| `Alt + N` / `⌥ + N` | Create new document |
 | `Ctrl + Z` / `⌘ + Z` | Undo |
 | `Ctrl + Y` / `⌘ + Y` | Redo |
 | `1`–`9` *(in phonetic popup)* | Select transliteration candidate |
@@ -37,4 +37,28 @@ A web-based text editor for Sanskrit and Vedic literature, crafted with a **mode
 1. Open the editor in your browser.
 2. Type directly in Devanagari using your system keyboard, or toggle **Phonetic (EN→सं)** (`Ctrl+M`) to type using phonetic Roman input.
 3. Use the **Virtual Keyboard** at the bottom to insert specialized Vedic accents and rare combining marks.
-4. Save your work anytime with **Save UTF-8** (`Ctrl+S`).
+4. On a phone or tablet, hide the virtual keyboard to use your system keyboard (including phonetic typing).
+5. Save your work anytime with **Save UTF-8** (`Ctrl+S`). Drafts are also kept automatically in this browser.
+
+### Phonetic spelling
+
+Lowercase typing works for most words. Capitals select sounds plain English letters cannot:
+
+| Type | Get | Type | Get |
+| :--- | :--- | :--- | :--- |
+| `T` `Th` `D` `Dh` `N` | ट ठ ड ढ ण | `A` `I` `U` (or `aa` `ii` `uu`) | आ ई ऊ |
+| `Sh` | ष | `Ri` | ऋ / ृ |
+| `M` | ं | `H` | ः |
+| `L` | ळ | | |
+
+Where `ri` is ambiguous (`kriya` / `kripa`), both spellings are suggested.
+
+---
+
+## 🧪 Tests
+
+```sh
+npm install
+npx playwright install chromium   # first time only
+npm test
+```
